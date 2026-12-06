@@ -603,6 +603,8 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 	stop = source->text;
 
 	while (start) {
+		size_t literal_len = (size_t) (start - stop);
+
 		// Copy anything before tag
 		if (visible) {
 			text_buffer_append_text(closure->out, stop, start - stop);
@@ -624,6 +626,8 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 				((*(key - 1) == ' ') || (*(key - 1) == '\t'))) {
 			key--;
 		}
+
+		size_t standalone_indent = MIN(literal_len, (size_t) (start - key));
 
 		if ((key == source->text) ||
 				((*(key - 1) == '\n') || (*(key - 1) == '\r'))) {
@@ -823,6 +827,10 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 				}
 
 				if (rc) {
+					if (standalone && standalone_indent != 0) {
+						text_buffer_delete_range(closure->out, closure->out->len - standalone_indent, standalone_indent);
+					}
+
 					stop = stack[depth].again;
 					strcpy(op, stack[depth].opener);
 					strcpy(cl, stack[depth].closer);
