@@ -194,8 +194,8 @@ int main(int argc, char * const argv[]) {
 		// Proceed
 
 		// Store JSON data
-		FILE * json_file;
-		text_buffer * json_text;
+		FILE * json_file = NULL;
+		text_buffer * json_text = NULL;
 		JSON_Value * j = NULL;
 
 		// Buffer output
@@ -207,73 +207,73 @@ int main(int argc, char * const argv[]) {
 		switch (argc - optind) {
 			default:
 				if (strcmp("-", argv[optind])) {
-					json_file = flex_fopen(argv[optind]);
-					json_text = buffer_file(json_file, 0);
-					j = json_from_string(json_text->text);
-					fclose(json_file);
+					if ((json_file = flex_fopen(argv[optind]))) {
+						json_text = buffer_file(json_file, 0);
+						j = json_from_string(json_text->text);
+						fclose(json_file);
+						optind++;
+						break;
+					}
+
+					// Use stdin
 					optind++;
+
+				case 1:
+					json_text = buffer_file(stdin, 0);
+					j = json_from_string(json_text->text);
 					break;
 				}
 
-				// Use stdin
-				optind++;
-
-			case 1:
-				json_text = buffer_file(stdin, 0);
-				j = json_from_string(json_text->text);
-				break;
-		}
-
-		if (j == NULL) {
-			// Error loading JSON
-			text_buffer_free(json_text, 1);
-			exit(-1);
-		}
-
-		while (optind < argc) {
-			if (strcmp("-", argv[optind])) {
-				absolute = absolute_path_for_argument(argv[optind]);
-				split_path_file(&dir, &file, absolute);
-
-				text_buffer * template = buffer_filename(argv[optind++], 0);
-				int rc = magnum_populate_from_json(template, j, out, dir, NULL);
-
-				text_buffer_free(template, 1);
-				free(dir);
-				free(file);
-
-				if (rc < 0) {
-					fprintf(stderr, "Failed to render template '%s'\n", absolute);
-					free(absolute);
-					err = EXIT_FAILURE;
-					goto cleanup;
+				if (j == NULL) {
+					// Error loading JSON
+					text_buffer_free(json_text, 1);
+					exit(-1);
 				}
 
-				free(absolute);
-			} else {
-				text_buffer * template = buffer_file(stdin, 0);
-				int rc = magnum_populate_from_json(template, j, out, NULL, NULL);
-				text_buffer_free(template, 1);
-				optind++;
+				while (optind < argc) {
+					if (strcmp("-", argv[optind])) {
+						absolute = absolute_path_for_argument(argv[optind]);
+						split_path_file(&dir, &file, absolute);
 
-				if (rc < 0) {
-					fprintf(stderr, "Failed to render template from stdin\n");
-					err = EXIT_FAILURE;
-					goto cleanup;
+						text_buffer * template = buffer_filename(argv[optind++], 0);
+						int rc = magnum_populate_from_json(template, j, out, dir, NULL);
+
+						text_buffer_free(template, 1);
+						free(dir);
+						free(file);
+
+						if (rc < 0) {
+							fprintf(stderr, "Failed to render template '%s'\n", absolute);
+							free(absolute);
+							err = EXIT_FAILURE;
+							goto cleanup;
+						}
+
+						free(absolute);
+					} else {
+						text_buffer * template = buffer_file(stdin, 0);
+						int rc = magnum_populate_from_json(template, j, out, NULL, NULL);
+						text_buffer_free(template, 1);
+						optind++;
+
+						if (rc < 0) {
+							fprintf(stderr, "Failed to render template from stdin\n");
+							err = EXIT_FAILURE;
+							goto cleanup;
+						}
+					}
 				}
-			}
-		}
 
-		fwrite(out->text, out->len, 1, stdout);
+				fwrite(out->text, out->len, 1, stdout);
 
 cleanup:
-		text_buffer_free(json_text, 1);
-		json_value_free(j);
-		text_buffer_free(out, 1);
+				text_buffer_free(json_text, 1);
+				json_value_free(j);
+				text_buffer_free(out, 1);
+		}
+
+
+		// Clean up
+
+		return err;
 	}
-
-
-	// Clean up
-
-	return err;
-}
