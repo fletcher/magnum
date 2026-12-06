@@ -76,9 +76,10 @@ static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
 
 /// Track JSON data and pointer to current object
 struct closure {
-	JSON_Value *	root;		//!< Root data value
-	int				depth;		//!< Depth in stack
-	text_buffer *	out;		//!< Output destination
+	JSON_Value *	root;			//!< Root data value
+	int				depth;			//!< Depth in stack
+	int 			partial_depth;	//!< Recursive partials
+	text_buffer *	out;			//!< Output destination
 
 	const char 	*	directory;	//!< Initial search directory for partials
 
@@ -842,7 +843,24 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 					}
 
 					if (rc == 0) {
-						rc = parse(partial, "{{", "}}", closure, dir);
+						int saved_depth = closure->depth;
+						int result = -1;
+
+						if (closure->partial_depth < 32) {
+							closure->partial_depth++;
+							result = parse(partial, "{{", "}}", closure, dir);
+							closure->partial_depth--;
+						}
+
+						closure->depth = saved_depth;
+
+						if (result < 0) {
+							free(dir);
+							text_buffer_free(partial, 1);
+							return result;
+						}
+
+						rc = 0;
 					} else if (rc == -2) {
 						// If rc == -2, don't parse the partial, but just insert the resulting text
 						text_buffer_append_text(closure->out, partial->text, partial->len);
@@ -930,6 +948,7 @@ int magnum_populate_from_json(text_buffer * source, JSON_Value * json, text_buff
 
 	c.root = json;
 	c.depth = 0;
+	c.partial_depth = 0;
 	c.out = out;
 	c.directory = search_directory;
 	c.stack[0].container = NULL;
