@@ -175,7 +175,7 @@ int main(int argc, char * const argv[]) {
 	// }
 
 	if (err == 0) {
-		if (argc < offset + 2) {
+		if (optind >= argc) {
 			// Required argument missing
 			err = 1;
 		} else if ((argc > 1) && strcmp(argv[1], "--help") == 0) {
@@ -231,7 +231,7 @@ int main(int argc, char * const argv[]) {
 		}
 
 		while (optind < argc) {
-			if (strcmp("-", *argv)) {
+			if (strcmp("-", argv[optind])) {
 				absolute = absolute_path_for_argument(argv[optind]);
 				split_path_file(&dir, &file, absolute);
 
@@ -252,16 +252,22 @@ int main(int argc, char * const argv[]) {
 				free(absolute);
 			} else {
 				text_buffer * template = buffer_file(stdin, 0);
-				magnum_populate_from_json(template, j, out, NULL, NULL);
+				int rc = magnum_populate_from_json(template, j, out, NULL, NULL);
 				text_buffer_free(template, 1);
 				optind++;
+
+				if (rc < 0) {
+					fprintf(stderr, "Failed to render template from stdin\n");
+					err = EXIT_FAILURE;
+					goto cleanup;
+				}
 			}
 		}
 
-		text_buffer_free(json_text, 1);
 		fwrite(out->text, out->len, 1, stdout);
 
 cleanup:
+		text_buffer_free(json_text, 1);
 		json_value_free(j);
 		text_buffer_free(out, 1);
 	}
