@@ -927,6 +927,10 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 		}
 	}
 
+	if (depth != 0) {
+		return -1;
+	}
+
 	// Copy anything after last tag
 	if (visible && stop) {
 		if (stop - source->text < source->len) {
