@@ -147,29 +147,48 @@ static JSON_Value * find(struct closure * c, const char * name) {
 
 
 // Indent each line of partial
-void indent_text(text_buffer * text, const char * indent, size_t indent_len) {
-	if (indent && indent_len) {
-		text_buffer * replace = text_buffer_new(0);
-		text_buffer_append_text(replace, indent, indent_len);
-
-		// Preserve Windows line endings
-		text_buffer_replace_string(text, "\r\n", "!!MAGNUMWINDOWSLINEENDING!!");
-
-		// Mac Classic line endings
-		text_buffer_prepend_text(replace, "\r", 1);
-		text_buffer_replace_string(text, "\r", replace->text);
-
-		// Unix line endings
-		text_buffer_delete_range(replace, 0, 1);
-		text_buffer_prepend_text(replace, "\n", 1);
-		text_buffer_replace_string(text, "\n", replace->text);
-
-		// Windows line endings
-		text_buffer_prepend_text(replace, "\r", 1);
-		text_buffer_replace_string(text, "!!MAGNUMWINDOWSLINEENDING!!", replace->text);
-
-		text_buffer_free(replace, 1);
+static int indent_text(text_buffer * text, const char * indent, size_t indent_len) {
+	if (indent_len == 0 || text->len == 0) {
+		return 0;
 	}
+
+	text_buffer * indented = text_buffer_new(text->len);
+
+	if (indented == NULL) {
+		return -1;
+	}
+
+	size_t start = 0;
+
+	while (start < text->len) {
+		size_t end = start;
+
+		while (end < text->len &&
+				text->text[end] != '\r' && text->text[end] != '\n') {
+			end++;
+		}
+
+		if (end < text->len && text->text[end] == '\r') {
+			end++;
+		}
+
+		if (end < text->len && text->text[end] == '\n') {
+			end++;
+		}
+
+		if (start != 0) {
+			text_buffer_append_text(indented, indent, indent_len);
+		}
+
+		text_buffer_append_text(indented, text->text + start, end - start);
+		start = end;
+	}
+
+	text_buffer old = *text;
+	*text = *indented;
+	*indented = old;
+	text_buffer_free(indented, 1);
+	return 0;
 }
 
 
