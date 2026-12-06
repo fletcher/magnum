@@ -4,12 +4,17 @@
 | ----------	| -------------------------	|  
 | Title:	| libMagnum	|  
 | Author:	| Fletcher T. Penney	|  
-| Date:	| 2024-10-11	|  
-| Copyright:	| Copyright © 2017-2024 Fletcher T. Penney.	|  
-| Version:	| 1.3.0	|  
+| Date:	| 2026-12-06	|  
+| Copyright:	| Copyright © 2017-2026 Fletcher T. Penney.	|  
+| Version:	| 2.0.0	|  
 
 
 ## Introduction ##
+
+**UPDATE** -- Version 2.0 (December 6, 2026) is a rewrite of the CLI to make
+  it more flexible, but the underlying library is largely the same (with a
+  couple of bug fixes).  I switched from the out of date `d_string` library to
+  the more modern `text_buffer` library (both from MultiMarkdown).
 
 [Mustache] is a syntax for creating "logic-less templates". For example:
 

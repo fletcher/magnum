@@ -74,16 +74,20 @@ The Interpolation tags MUST NOT be treated as standalone.
 #include <string.h>
 #include <unistd.h>
 
-#include "d_string.h"
+#include "text_buffer.h"
 #include "libMagnum.h"
 
 
 #ifdef TEST
 #include "CuTest.h"
 
+static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	text_buffer_append_text(b, text, strlen(text));
+}
+
 void Test_magnum_spec_interpolation(CuTest * tc) {
-	DString * source = d_string_new("");
-	DString * out = d_string_new("");
+	text_buffer * source = text_buffer_new(0);
+	text_buffer * out = text_buffer_new(0);
 
 	// Determine current directory
 	char cwd[PATH_MAX];
@@ -94,246 +98,246 @@ void Test_magnum_spec_interpolation(CuTest * tc) {
 
 	// No Interpolation
 	// Mustache-free templates should render as-is.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Hello from {Mustache}!\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Hello from {Mustache}!\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "Hello from {Mustache}!\n", out->str);
+	CuAssertStrEquals(tc, "Hello from {Mustache}!\n", out->text);
 
 	// Basic Interpolation
 	// Unadorned tags should interpolate content into the template.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Hello, {{subject}}!\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Hello, {{subject}}!\n");
 	magnum_populate_from_string(source, "{\"subject\":\"world\"}", out, cwd);
-	CuAssertStrEquals(tc, "Hello, world!\n", out->str);
+	CuAssertStrEquals(tc, "Hello, world!\n", out->text);
 
 	// HTML Escaping
 	// Basic interpolation should be HTML escaped.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "These characters should be HTML escaped: {{forbidden}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "These characters should be HTML escaped: {{forbidden}}\n");
 	magnum_populate_from_string(source, "{\"forbidden\":\"& \\\" < >\"}", out, cwd);
-	CuAssertStrEquals(tc, "These characters should be HTML escaped: &amp; &quot; &lt; &gt;\n", out->str);
+	CuAssertStrEquals(tc, "These characters should be HTML escaped: &amp; &quot; &lt; &gt;\n", out->text);
 
 	// Triple Mustache
 	// Triple mustaches should interpolate without HTML escaping.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "These characters should not be HTML escaped: {{{forbidden}}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "These characters should not be HTML escaped: {{{forbidden}}}\n");
 	magnum_populate_from_string(source, "{\"forbidden\":\"& \\\" < >\"}", out, cwd);
-	CuAssertStrEquals(tc, "These characters should not be HTML escaped: & \" < >\n", out->str);
+	CuAssertStrEquals(tc, "These characters should not be HTML escaped: & \" < >\n", out->text);
 
 	// Ampersand
 	// Ampersand should interpolate without HTML escaping.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "These characters should not be HTML escaped: {{&forbidden}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "These characters should not be HTML escaped: {{&forbidden}}\n");
 	magnum_populate_from_string(source, "{\"forbidden\":\"& \\\" < >\"}", out, cwd);
-	CuAssertStrEquals(tc, "These characters should not be HTML escaped: & \" < >\n", out->str);
+	CuAssertStrEquals(tc, "These characters should not be HTML escaped: & \" < >\n", out->text);
 
 	// Basic Integer Interpolation
 	// Integers should interpolate seamlessly.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{mph}} miles an hour!\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{mph}} miles an hour!\"");
 	magnum_populate_from_string(source, "{\"mph\":85}", out, cwd);
-	CuAssertStrEquals(tc, "\"85 miles an hour!\"", out->str);
+	CuAssertStrEquals(tc, "\"85 miles an hour!\"", out->text);
 
 	// Triple Mustache Integer Interpolation
 	// Integers should interpolate seamlessly.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{{mph}}} miles an hour!\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{{mph}}} miles an hour!\"");
 	magnum_populate_from_string(source, "{\"mph\":85}", out, cwd);
-	CuAssertStrEquals(tc, "\"85 miles an hour!\"", out->str);
+	CuAssertStrEquals(tc, "\"85 miles an hour!\"", out->text);
 
 	// Ampersand Integer Interpolation
 	// Integers should interpolate seamlessly.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{&mph}} miles an hour!\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{&mph}} miles an hour!\"");
 	magnum_populate_from_string(source, "{\"mph\":85}", out, cwd);
-	CuAssertStrEquals(tc, "\"85 miles an hour!\"", out->str);
+	CuAssertStrEquals(tc, "\"85 miles an hour!\"", out->text);
 
 	// Basic Decimal Interpolation
 	// Decimals should interpolate seamlessly with proper significance.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{power}} jiggawatts!\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{power}} jiggawatts!\"");
 	magnum_populate_from_string(source, "{\"power\":1.210000}", out, cwd);
-	CuAssertStrEquals(tc, "\"1.21 jiggawatts!\"", out->str);
+	CuAssertStrEquals(tc, "\"1.21 jiggawatts!\"", out->text);
 
 	// Triple Mustache Decimal Interpolation
 	// Decimals should interpolate seamlessly with proper significance.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{{power}}} jiggawatts!\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{{power}}} jiggawatts!\"");
 	magnum_populate_from_string(source, "{\"power\":1.210000}", out, cwd);
-	CuAssertStrEquals(tc, "\"1.21 jiggawatts!\"", out->str);
+	CuAssertStrEquals(tc, "\"1.21 jiggawatts!\"", out->text);
 
 	// Ampersand Decimal Interpolation
 	// Decimals should interpolate seamlessly with proper significance.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{&power}} jiggawatts!\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{&power}} jiggawatts!\"");
 	magnum_populate_from_string(source, "{\"power\":1.210000}", out, cwd);
-	CuAssertStrEquals(tc, "\"1.21 jiggawatts!\"", out->str);
+	CuAssertStrEquals(tc, "\"1.21 jiggawatts!\"", out->text);
 
 	// Basic Context Miss Interpolation
 	// Failed context lookups should default to empty strings.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "I ({{cannot}}) be seen!");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "I ({{cannot}}) be seen!");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "I () be seen!", out->str);
+	CuAssertStrEquals(tc, "I () be seen!", out->text);
 
 	// Triple Mustache Context Miss Interpolation
 	// Failed context lookups should default to empty strings.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "I ({{{cannot}}}) be seen!");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "I ({{{cannot}}}) be seen!");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "I () be seen!", out->str);
+	CuAssertStrEquals(tc, "I () be seen!", out->text);
 
 	// Ampersand Context Miss Interpolation
 	// Failed context lookups should default to empty strings.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "I ({{&cannot}}) be seen!");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "I ({{&cannot}}) be seen!");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "I () be seen!", out->str);
+	CuAssertStrEquals(tc, "I () be seen!", out->text);
 
 	// Dotted Names - Basic Interpolation
 	// Dotted names should be considered a form of shorthand for sections.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{person.name}}\" == \"{{#person}}{{name}}{{/person}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{person.name}}\" == \"{{#person}}{{name}}{{/person}}\"");
 	magnum_populate_from_string(source, "{\"person\":{\"name\":\"Joe\"}}", out, cwd);
-	CuAssertStrEquals(tc, "\"Joe\" == \"Joe\"", out->str);
+	CuAssertStrEquals(tc, "\"Joe\" == \"Joe\"", out->text);
 
 	// Dotted Names - Triple Mustache Interpolation
 	// Dotted names should be considered a form of shorthand for sections.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{{person.name}}}\" == \"{{#person}}{{{name}}}{{/person}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{{person.name}}}\" == \"{{#person}}{{{name}}}{{/person}}\"");
 	magnum_populate_from_string(source, "{\"person\":{\"name\":\"Joe\"}}", out, cwd);
-	CuAssertStrEquals(tc, "\"Joe\" == \"Joe\"", out->str);
+	CuAssertStrEquals(tc, "\"Joe\" == \"Joe\"", out->text);
 
 	// Dotted Names - Ampersand Interpolation
 	// Dotted names should be considered a form of shorthand for sections.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{&person.name}}\" == \"{{#person}}{{&name}}{{/person}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{&person.name}}\" == \"{{#person}}{{&name}}{{/person}}\"");
 	magnum_populate_from_string(source, "{\"person\":{\"name\":\"Joe\"}}", out, cwd);
-	CuAssertStrEquals(tc, "\"Joe\" == \"Joe\"", out->str);
+	CuAssertStrEquals(tc, "\"Joe\" == \"Joe\"", out->text);
 
 	// Dotted Names - Arbitrary Depth
 	// Dotted names should be functional to any level of nesting.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{a.b.c.d.e.name}}\" == \"Phil\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{a.b.c.d.e.name}}\" == \"Phil\"");
 	magnum_populate_from_string(source, "{\"a\":{\"b\":{\"c\":{\"d\":{\"e\":{\"name\":\"Phil\"}}}}}}", out, cwd);
-	CuAssertStrEquals(tc, "\"Phil\" == \"Phil\"", out->str);
+	CuAssertStrEquals(tc, "\"Phil\" == \"Phil\"", out->text);
 
 	// Dotted Names - Broken Chains
 	// Any falsey value prior to the last part of the name should yield ''.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{a.b.c}}\" == \"\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{a.b.c}}\" == \"\"");
 	magnum_populate_from_string(source, "{\"a\":{}}", out, cwd);
-	CuAssertStrEquals(tc, "\"\" == \"\"", out->str);
+	CuAssertStrEquals(tc, "\"\" == \"\"", out->text);
 
 	// Dotted Names - Broken Chain Resolution
 	// Each part of a dotted name should resolve only against its parent.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{a.b.c.name}}\" == \"\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{a.b.c.name}}\" == \"\"");
 	magnum_populate_from_string(source, "{\"a\":{\"b\":{}},\"c\":{\"name\":\"Jim\"}}", out, cwd);
-	CuAssertStrEquals(tc, "\"\" == \"\"", out->str);
+	CuAssertStrEquals(tc, "\"\" == \"\"", out->text);
 
 	// Dotted Names - Initial Resolution
 	// The first part of a dotted name should resolve as any other name.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#a}}{{b.c.d.e.name}}{{/a}}\" == \"Phil\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#a}}{{b.c.d.e.name}}{{/a}}\" == \"Phil\"");
 	magnum_populate_from_string(source, "{\"a\":{\"b\":{\"c\":{\"d\":{\"e\":{\"name\":\"Phil\"}}}}},\"b\":{\"c\":{\"d\":{\"e\":{\"name\":\"Wrong\"}}}}}", out, cwd);
-	CuAssertStrEquals(tc, "\"Phil\" == \"Phil\"", out->str);
+	CuAssertStrEquals(tc, "\"Phil\" == \"Phil\"", out->text);
 
 	// Interpolation - Surrounding Whitespace
 	// Interpolation should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| {{string}} |");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| {{string}} |");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "| --- |", out->str);
+	CuAssertStrEquals(tc, "| --- |", out->text);
 
 	// Triple Mustache - Surrounding Whitespace
 	// Interpolation should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| {{{string}}} |");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| {{{string}}} |");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "| --- |", out->str);
+	CuAssertStrEquals(tc, "| --- |", out->text);
 
 	// Ampersand - Surrounding Whitespace
 	// Interpolation should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| {{&string}} |");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| {{&string}} |");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "| --- |", out->str);
+	CuAssertStrEquals(tc, "| --- |", out->text);
 
 	// Interpolation - Standalone
 	// Standalone interpolation should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{string}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{string}}\n");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "  ---\n", out->str);
+	CuAssertStrEquals(tc, "  ---\n", out->text);
 
 	// Triple Mustache - Standalone
 	// Standalone interpolation should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{{string}}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{{string}}}\n");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "  ---\n", out->str);
+	CuAssertStrEquals(tc, "  ---\n", out->text);
 
 	// Ampersand - Standalone
 	// Standalone interpolation should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{&string}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{&string}}\n");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "  ---\n", out->str);
+	CuAssertStrEquals(tc, "  ---\n", out->text);
 
 	// Interpolation With Padding
 	// Superfluous in-tag whitespace should be ignored.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|{{ string }}|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|{{ string }}|");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "|---|", out->str);
+	CuAssertStrEquals(tc, "|---|", out->text);
 
 	// Triple Mustache With Padding
 	// Superfluous in-tag whitespace should be ignored.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|{{{ string }}}|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|{{{ string }}}|");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "|---|", out->str);
+	CuAssertStrEquals(tc, "|---|", out->text);
 
 	// Ampersand With Padding
 	// Superfluous in-tag whitespace should be ignored.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|{{& string }}|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|{{& string }}|");
 	magnum_populate_from_string(source, "{\"string\":\"---\"}", out, cwd);
-	CuAssertStrEquals(tc, "|---|", out->str);
+	CuAssertStrEquals(tc, "|---|", out->text);
 
-	d_string_free(source, true);
-	d_string_free(out, true);
+	text_buffer_free(source, 1);
+	text_buffer_free(out, 1);
 }
 #endif
 

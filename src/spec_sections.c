@@ -84,16 +84,20 @@ appropriate.
 #include <string.h>
 #include <unistd.h>
 
-#include "d_string.h"
+#include "text_buffer.h"
 #include "libMagnum.h"
 
 
 #ifdef TEST
 #include "CuTest.h"
 
+static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	text_buffer_append_text(b, text, strlen(text));
+}
+
 void Test_magnum_spec_sections(CuTest * tc) {
-	DString * source = d_string_new("");
-	DString * out = d_string_new("");
+	text_buffer * source = text_buffer_new(0);
+	text_buffer * out = text_buffer_new(0);
 
 	// Determine current directory
 	char cwd[PATH_MAX];
@@ -104,214 +108,214 @@ void Test_magnum_spec_sections(CuTest * tc) {
 
 	// Truthy
 	// Truthy sections should have their contents rendered.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#boolean}}This should be rendered.{{/boolean}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#boolean}}This should be rendered.{{/boolean}}\"");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "\"This should be rendered.\"", out->str);
+	CuAssertStrEquals(tc, "\"This should be rendered.\"", out->text);
 
 	// Falsey
 	// Falsey sections should have their contents omitted.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#boolean}}This should not be rendered.{{/boolean}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#boolean}}This should not be rendered.{{/boolean}}\"");
 	magnum_populate_from_string(source, "{\"boolean\":false}", out, cwd);
-	CuAssertStrEquals(tc, "\"\"", out->str);
+	CuAssertStrEquals(tc, "\"\"", out->text);
 
 	// Context
 	// Objects and hashes should be pushed onto the context stack.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#context}}Hi {{name}}.{{/context}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#context}}Hi {{name}}.{{/context}}\"");
 	magnum_populate_from_string(source, "{\"context\":{\"name\":\"Joe\"}}", out, cwd);
-	CuAssertStrEquals(tc, "\"Hi Joe.\"", out->str);
+	CuAssertStrEquals(tc, "\"Hi Joe.\"", out->text);
 
 	// Deeply Nested Contexts
 	// All elements on the context stack should be accessible.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{#a}}\n{{one}}\n{{#b}}\n{{one}}{{two}}{{one}}\n{{#c}}\n{{one}}{{two}}{{three}}{{two}}{{one}}\n{{#d}}\n{{one}}{{two}}{{three}}{{four}}{{three}}{{two}}{{one}}\n{{#e}}\n{{one}}{{two}}{{three}}{{four}}{{five}}{{four}}{{three}}{{two}}{{one}}\n{{/e}}\n{{one}}{{two}}{{three}}{{four}}{{three}}{{two}}{{one}}\n{{/d}}\n{{one}}{{two}}{{three}}{{two}}{{one}}\n{{/c}}\n{{one}}{{two}}{{one}}\n{{/b}}\n{{one}}\n{{/a}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{#a}}\n{{one}}\n{{#b}}\n{{one}}{{two}}{{one}}\n{{#c}}\n{{one}}{{two}}{{three}}{{two}}{{one}}\n{{#d}}\n{{one}}{{two}}{{three}}{{four}}{{three}}{{two}}{{one}}\n{{#e}}\n{{one}}{{two}}{{three}}{{four}}{{five}}{{four}}{{three}}{{two}}{{one}}\n{{/e}}\n{{one}}{{two}}{{three}}{{four}}{{three}}{{two}}{{one}}\n{{/d}}\n{{one}}{{two}}{{three}}{{two}}{{one}}\n{{/c}}\n{{one}}{{two}}{{one}}\n{{/b}}\n{{one}}\n{{/a}}\n");
 	magnum_populate_from_string(source, "{\"a\":{\"one\":1},\"b\":{\"two\":2},\"c\":{\"three\":3},\"d\":{\"four\":4},\"e\":{\"five\":5}}", out, cwd);
-	CuAssertStrEquals(tc, "1\n121\n12321\n1234321\n123454321\n1234321\n12321\n121\n1\n", out->str);
+	CuAssertStrEquals(tc, "1\n121\n12321\n1234321\n123454321\n1234321\n12321\n121\n1\n", out->text);
 
 	// List
 	// Lists should be iterated; list items should visit the context stack.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#list}}{{item}}{{/list}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#list}}{{item}}{{/list}}\"");
 	magnum_populate_from_string(source, "{\"list\":[{\"item\":1},{\"item\":2},{\"item\":3}]}", out, cwd);
-	CuAssertStrEquals(tc, "\"123\"", out->str);
+	CuAssertStrEquals(tc, "\"123\"", out->text);
 
 	// Empty List
 	// Empty lists should behave like falsey values.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#list}}Yay lists!{{/list}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#list}}Yay lists!{{/list}}\"");
 	magnum_populate_from_string(source, "{\"list\":[]}", out, cwd);
-	CuAssertStrEquals(tc, "\"\"", out->str);
+	CuAssertStrEquals(tc, "\"\"", out->text);
 
 	// Doubled
 	// Multiple sections per template should be permitted.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{#bool}}\n* first\n{{/bool}}\n* {{two}}\n{{#bool}}\n* third\n{{/bool}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{#bool}}\n* first\n{{/bool}}\n* {{two}}\n{{#bool}}\n* third\n{{/bool}}\n");
 	magnum_populate_from_string(source, "{\"two\":\"second\",\"bool\":true}", out, cwd);
-	CuAssertStrEquals(tc, "* first\n* second\n* third\n", out->str);
+	CuAssertStrEquals(tc, "* first\n* second\n* third\n", out->text);
 
 	// Nested (Truthy)
 	// Nested truthy sections should have their contents rendered.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| A {{#bool}}B {{#bool}}C{{/bool}} D{{/bool}} E |");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| A {{#bool}}B {{#bool}}C{{/bool}} D{{/bool}} E |");
 	magnum_populate_from_string(source, "{\"bool\":true}", out, cwd);
-	CuAssertStrEquals(tc, "| A B C D E |", out->str);
+	CuAssertStrEquals(tc, "| A B C D E |", out->text);
 
 	// Nested (Falsey)
 	// Nested falsey sections should be omitted.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| A {{#bool}}B {{#bool}}C{{/bool}} D{{/bool}} E |");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| A {{#bool}}B {{#bool}}C{{/bool}} D{{/bool}} E |");
 	magnum_populate_from_string(source, "{\"bool\":false}", out, cwd);
-	CuAssertStrEquals(tc, "| A  E |", out->str);
+	CuAssertStrEquals(tc, "| A  E |", out->text);
 
 	// Context Misses
 	// Failed context lookups should be considered falsey.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "[{{#missing}}Found key 'missing'!{{/missing}}]");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "[{{#missing}}Found key 'missing'!{{/missing}}]");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "[]", out->str);
+	CuAssertStrEquals(tc, "[]", out->text);
 
 	// Implicit Iterator - String
 	// Implicit iterators should directly interpolate strings.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#list}}({{.}}){{/list}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#list}}({{.}}){{/list}}\"");
 	magnum_populate_from_string(source, "{\"list\":[\"a\",\"b\",\"c\",\"d\",\"e\"]}", out, cwd);
-	CuAssertStrEquals(tc, "\"(a)(b)(c)(d)(e)\"", out->str);
+	CuAssertStrEquals(tc, "\"(a)(b)(c)(d)(e)\"", out->text);
 
 	// Implicit Iterator - Integer
 	// Implicit iterators should cast integers to strings and interpolate.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#list}}({{.}}){{/list}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#list}}({{.}}){{/list}}\"");
 	magnum_populate_from_string(source, "{\"list\":[1,2,3,4,5]}", out, cwd);
-	CuAssertStrEquals(tc, "\"(1)(2)(3)(4)(5)\"", out->str);
+	CuAssertStrEquals(tc, "\"(1)(2)(3)(4)(5)\"", out->text);
 
 	// Implicit Iterator - Decimal
 	// Implicit iterators should cast decimals to strings and interpolate.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#list}}({{.}}){{/list}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#list}}({{.}}){{/list}}\"");
 	magnum_populate_from_string(source, "{\"list\":[1.100000,2.200000,3.300000,4.400000,5.500000]}", out, cwd);
-	CuAssertStrEquals(tc, "\"(1.1)(2.2)(3.3)(4.4)(5.5)\"", out->str);
+	CuAssertStrEquals(tc, "\"(1.1)(2.2)(3.3)(4.4)(5.5)\"", out->text);
 
 	// Implicit Iterator - Array
 	// Implicit iterators should allow iterating over nested arrays.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#list}}({{#.}}{{.}}{{/.}}){{/list}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#list}}({{#.}}{{.}}{{/.}}){{/list}}\"");
 	magnum_populate_from_string(source, "{\"list\":[[1,2,3],[\"a\",\"b\",\"c\"]]}", out, cwd);
-	CuAssertStrEquals(tc, "\"(123)(abc)\"", out->str);
+	CuAssertStrEquals(tc, "\"(123)(abc)\"", out->text);
 
 	// Dotted Names - Truthy
 	// Dotted names should be valid for Section tags.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#a.b.c}}Here{{/a.b.c}}\" == \"Here\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#a.b.c}}Here{{/a.b.c}}\" == \"Here\"");
 	magnum_populate_from_string(source, "{\"a\":{\"b\":{\"c\":true}}}", out, cwd);
-	CuAssertStrEquals(tc, "\"Here\" == \"Here\"", out->str);
+	CuAssertStrEquals(tc, "\"Here\" == \"Here\"", out->text);
 
 	// Dotted Names - Falsey
 	// Dotted names should be valid for Section tags.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#a.b.c}}Here{{/a.b.c}}\" == \"\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#a.b.c}}Here{{/a.b.c}}\" == \"\"");
 	magnum_populate_from_string(source, "{\"a\":{\"b\":{\"c\":false}}}", out, cwd);
-	CuAssertStrEquals(tc, "\"\" == \"\"", out->str);
+	CuAssertStrEquals(tc, "\"\" == \"\"", out->text);
 
 	// Dotted Names - Broken Chains
 	// Dotted names that cannot be resolved should be considered falsey.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{#a.b.c}}Here{{/a.b.c}}\" == \"\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{#a.b.c}}Here{{/a.b.c}}\" == \"\"");
 	magnum_populate_from_string(source, "{\"a\":{}}", out, cwd);
-	CuAssertStrEquals(tc, "\"\" == \"\"", out->str);
+	CuAssertStrEquals(tc, "\"\" == \"\"", out->text);
 
 	// Surrounding Whitespace
 	// Sections should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, " | {{#boolean}}\t|\t{{/boolean}} | \n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, " | {{#boolean}}\t|\t{{/boolean}} | \n");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, " | \t|\t | \n", out->str);
+	CuAssertStrEquals(tc, " | \t|\t | \n", out->text);
 
 	// Internal Whitespace
 	// Sections should not alter internal whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, " | {{#boolean}} {{! Important Whitespace }}\n {{/boolean}} | \n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, " | {{#boolean}} {{! Important Whitespace }}\n {{/boolean}} | \n");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, " |  \n  | \n", out->str);
+	CuAssertStrEquals(tc, " |  \n  | \n", out->text);
 
 	// Indented Inline Sections
 	// Single-line sections should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, " {{#boolean}}YES{{/boolean}}\n {{#boolean}}GOOD{{/boolean}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, " {{#boolean}}YES{{/boolean}}\n {{#boolean}}GOOD{{/boolean}}\n");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, " YES\n GOOD\n", out->str);
+	CuAssertStrEquals(tc, " YES\n GOOD\n", out->text);
 
 	// Standalone Lines
 	// Standalone lines should be removed from the template.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| This Is\n{{#boolean}}\n|\n{{/boolean}}\n| A Line\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| This Is\n{{#boolean}}\n|\n{{/boolean}}\n| A Line\n");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "| This Is\n|\n| A Line\n", out->str);
+	CuAssertStrEquals(tc, "| This Is\n|\n| A Line\n", out->text);
 
 	// Indented Standalone Lines
 	// Indented standalone lines should be removed from the template.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| This Is\n  {{#boolean}}\n|\n  {{/boolean}}\n| A Line\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| This Is\n  {{#boolean}}\n|\n  {{/boolean}}\n| A Line\n");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "| This Is\n|\n| A Line\n", out->str);
+	CuAssertStrEquals(tc, "| This Is\n|\n| A Line\n", out->text);
 
 	// Standalone Line Endings
 	// "\r\n" should be considered a newline for standalone tags.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|\r\n{{#boolean}}\r\n{{/boolean}}\r\n|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|\r\n{{#boolean}}\r\n{{/boolean}}\r\n|");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "|\r\n|", out->str);
+	CuAssertStrEquals(tc, "|\r\n|", out->text);
 
 	// Standalone Without Previous Line
 	// Standalone tags should not require a newline to precede them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{#boolean}}\n#{{/boolean}}\n/");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{#boolean}}\n#{{/boolean}}\n/");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "#\n/", out->str);
+	CuAssertStrEquals(tc, "#\n/", out->text);
 
 	// Standalone Without Newline
 	// Standalone tags should not require a newline to follow them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "#{{#boolean}}\n/\n  {{/boolean}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "#{{#boolean}}\n/\n  {{/boolean}}");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "#\n/\n", out->str);
+	CuAssertStrEquals(tc, "#\n/\n", out->text);
 
 	// Padding
 	// Superfluous in-tag whitespace should be ignored.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|{{# boolean }}={{/ boolean }}|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|{{# boolean }}={{/ boolean }}|");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "|=|", out->str);
+	CuAssertStrEquals(tc, "|=|", out->text);
 
-	d_string_free(source, true);
-	d_string_free(out, true);
+	text_buffer_free(source, 1);
+	text_buffer_free(out, 1);
 }
 #endif
 

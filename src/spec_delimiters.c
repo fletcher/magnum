@@ -57,16 +57,20 @@ Set Delimiter tags SHOULD be treated as standalone when appropriate.
 #include <string.h>
 #include <unistd.h>
 
-#include "d_string.h"
+#include "text_buffer.h"
 #include "libMagnum.h"
 
 
 #ifdef TEST
 #include "CuTest.h"
 
+static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	text_buffer_append_text(b, text, strlen(text));
+}
+
 void Test_magnum_spec_delimiters(CuTest * tc) {
-	DString * source = d_string_new("");
-	DString * out = d_string_new("");
+	text_buffer * source = text_buffer_new(0);
+	text_buffer * out = text_buffer_new(0);
 
 	// Determine current directory
 	char cwd[PATH_MAX];
@@ -77,118 +81,118 @@ void Test_magnum_spec_delimiters(CuTest * tc) {
 
 	// Pair Behavior
 	// The equals sign (used on both sides) should permit delimiter changes.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{=<% %>=}}(<%text%>)");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{=<% %>=}}(<%text%>)");
 	magnum_populate_from_string(source, "{\"text\":\"Hey!\"}", out, cwd);
-	CuAssertStrEquals(tc, "(Hey!)", out->str);
+	CuAssertStrEquals(tc, "(Hey!)", out->text);
 
 	// Special Characters
 	// Characters with special meaning regexen should be valid delimiters.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "({{=[ ]=}}[text])");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "({{=[ ]=}}[text])");
 	magnum_populate_from_string(source, "{\"text\":\"It worked!\"}", out, cwd);
-	CuAssertStrEquals(tc, "(It worked!)", out->str);
+	CuAssertStrEquals(tc, "(It worked!)", out->text);
 
 	// Sections
 	// Delimiters set outside sections should persist.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "[\n{{#section}}\n  {{data}}\n  |data|\n{{/section}}\n\n{{= | | =}}\n|#section|\n  {{data}}\n  |data|\n|/section|\n]\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "[\n{{#section}}\n  {{data}}\n  |data|\n{{/section}}\n\n{{= | | =}}\n|#section|\n  {{data}}\n  |data|\n|/section|\n]\n");
 	magnum_populate_from_string(source, "{\"section\":true,\"data\":\"I got interpolated.\"}", out, cwd);
-	CuAssertStrEquals(tc, "[\n  I got interpolated.\n  |data|\n\n  {{data}}\n  I got interpolated.\n]\n", out->str);
+	CuAssertStrEquals(tc, "[\n  I got interpolated.\n  |data|\n\n  {{data}}\n  I got interpolated.\n]\n", out->text);
 
 	// Inverted Sections
 	// Delimiters set outside inverted sections should persist.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "[\n{{^section}}\n  {{data}}\n  |data|\n{{/section}}\n\n{{= | | =}}\n|^section|\n  {{data}}\n  |data|\n|/section|\n]\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "[\n{{^section}}\n  {{data}}\n  |data|\n{{/section}}\n\n{{= | | =}}\n|^section|\n  {{data}}\n  |data|\n|/section|\n]\n");
 	magnum_populate_from_string(source, "{\"section\":false,\"data\":\"I got interpolated.\"}", out, cwd);
-	CuAssertStrEquals(tc, "[\n  I got interpolated.\n  |data|\n\n  {{data}}\n  I got interpolated.\n]\n", out->str);
+	CuAssertStrEquals(tc, "[\n  I got interpolated.\n  |data|\n\n  {{data}}\n  I got interpolated.\n]\n", out->text);
 
 	// Partial Inheritence
 	// Delimiters set in a parent template should not affect a partial.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "[ {{>include1}} ]\n{{= | | =}}\n[ |>include1| ]\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "[ {{>include1}} ]\n{{= | | =}}\n[ |>include1| ]\n");
 	magnum_populate_from_string(source, "{\"value\":\"yes\"}", out, cwd);
-	CuAssertStrEquals(tc, "[ .yes. ]\n[ .yes. ]\n", out->str);
+	CuAssertStrEquals(tc, "[ .yes. ]\n[ .yes. ]\n", out->text);
 
 	// Post-Partial Behavior
 	// Delimiters set in a partial should not affect the parent template.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "[ {{>include2}} ]\n[ .{{value}}.  .|value|. ]\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "[ {{>include2}} ]\n[ .{{value}}.  .|value|. ]\n");
 	magnum_populate_from_string(source, "{\"value\":\"yes\"}", out, cwd);
-	CuAssertStrEquals(tc, "[ .yes.  .yes. ]\n[ .yes.  .|value|. ]\n", out->str);
+	CuAssertStrEquals(tc, "[ .yes.  .yes. ]\n[ .yes.  .|value|. ]\n", out->text);
 
 	// Surrounding Whitespace
 	// Surrounding whitespace should be left untouched.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| {{=@ @=}} |");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| {{=@ @=}} |");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "|  |", out->str);
+	CuAssertStrEquals(tc, "|  |", out->text);
 
 	// Outlying Whitespace (Inline)
 	// Whitespace should be left untouched.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, " | {{=@ @=}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, " | {{=@ @=}}\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, " | \n", out->str);
+	CuAssertStrEquals(tc, " | \n", out->text);
 
 	// Standalone Tag
 	// Standalone lines should be removed from the template.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Begin.\n{{=@ @=}}\nEnd.\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Begin.\n{{=@ @=}}\nEnd.\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->str);
+	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->text);
 
 	// Indented Standalone Tag
 	// Indented standalone lines should be removed from the template.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Begin.\n  {{=@ @=}}\nEnd.\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Begin.\n  {{=@ @=}}\nEnd.\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->str);
+	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->text);
 
 	// Standalone Line Endings
 	// "\r\n" should be considered a newline for standalone tags.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|\r\n{{= @ @ =}}\r\n|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|\r\n{{= @ @ =}}\r\n|");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "|\r\n|", out->str);
+	CuAssertStrEquals(tc, "|\r\n|", out->text);
 
 	// Standalone Without Previous Line
 	// Standalone tags should not require a newline to precede them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{=@ @=}}\n=");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{=@ @=}}\n=");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "=", out->str);
+	CuAssertStrEquals(tc, "=", out->text);
 
 	// Standalone Without Newline
 	// Standalone tags should not require a newline to follow them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "=\n  {{=@ @=}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "=\n  {{=@ @=}}");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "=\n", out->str);
+	CuAssertStrEquals(tc, "=\n", out->text);
 
 	// Pair with Padding
 	// Superfluous in-tag whitespace should be ignored.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|{{= @   @ =}}|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|{{= @   @ =}}|");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "||", out->str);
+	CuAssertStrEquals(tc, "||", out->text);
 
-	d_string_free(source, true);
-	d_string_free(out, true);
+	text_buffer_free(source, 1);
+	text_buffer_free(out, 1);
 }
 #endif
 

@@ -56,16 +56,19 @@ Comment tags SHOULD be treated as standalone when appropriate.
 #include <string.h>
 #include <unistd.h>
 
-#include "d_string.h"
+#include "text_buffer.h"
 #include "libMagnum.h"
 
+static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	text_buffer_append_text(b, text, strlen(text));
+}
 
 #ifdef TEST
 #include "CuTest.h"
 
 void Test_magnum_spec_comments(CuTest * tc) {
-	DString * source = d_string_new("");
-	DString * out = d_string_new("");
+	text_buffer * source = text_buffer_new(0);
+	text_buffer * out = text_buffer_new(0);
 
 	// Determine current directory
 	char cwd[PATH_MAX];
@@ -76,94 +79,94 @@ void Test_magnum_spec_comments(CuTest * tc) {
 
 	// Inline
 	// Comment blocks should be removed from the template.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "12345{{! Comment Block! }}67890");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "12345{{! Comment Block! }}67890");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "1234567890", out->str);
+	CuAssertStrEquals(tc, "1234567890", out->text);
 
 	// Multiline
 	// Multiline comments should be permitted.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "12345{{!\n  This is a\n  multi-line comment...\n}}67890\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "12345{{!\n  This is a\n  multi-line comment...\n}}67890\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "1234567890\n", out->str);
+	CuAssertStrEquals(tc, "1234567890\n", out->text);
 
 	// Standalone
 	// All standalone comment lines should be removed.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Begin.\n{{! Comment Block! }}\nEnd.\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Begin.\n{{! Comment Block! }}\nEnd.\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->str);
+	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->text);
 
 	// Indented Standalone
 	// All standalone comment lines should be removed.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Begin.\n  {{! Indented Comment Block! }}\nEnd.\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Begin.\n  {{! Indented Comment Block! }}\nEnd.\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->str);
+	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->text);
 
 	// Standalone Line Endings
 	// "\r\n" should be considered a newline for standalone tags.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|\r\n{{! Standalone Comment }}\r\n|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|\r\n{{! Standalone Comment }}\r\n|");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "|\r\n|", out->str);
+	CuAssertStrEquals(tc, "|\r\n|", out->text);
 
 	// Standalone Without Previous Line
 	// Standalone tags should not require a newline to precede them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{! I'm Still Standalone }}\n!");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{! I'm Still Standalone }}\n!");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "!", out->str);
+	CuAssertStrEquals(tc, "!", out->text);
 
 	// Standalone Without Newline
 	// Standalone tags should not require a newline to follow them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "!\n  {{! I'm Still Standalone }}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "!\n  {{! I'm Still Standalone }}");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "!\n", out->str);
+	CuAssertStrEquals(tc, "!\n", out->text);
 
 	// Multiline Standalone
 	// All standalone comment lines should be removed.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Begin.\n{{!\nSomething's going on here...\n}}\nEnd.\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Begin.\n{{!\nSomething's going on here...\n}}\nEnd.\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->str);
+	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->text);
 
 	// Indented Multiline Standalone
 	// All standalone comment lines should be removed.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Begin.\n  {{!\n    Something's going on here...\n  }}\nEnd.\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Begin.\n  {{!\n    Something's going on here...\n  }}\nEnd.\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->str);
+	CuAssertStrEquals(tc, "Begin.\nEnd.\n", out->text);
 
 	// Indented Inline
 	// Inline comments should not strip whitespace
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  12 {{! 34 }}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  12 {{! 34 }}\n");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "  12 \n", out->str);
+	CuAssertStrEquals(tc, "  12 \n", out->text);
 
 	// Surrounding Whitespace
 	// Comment removal should preserve surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "12345 {{! Comment Block! }} 67890");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "12345 {{! Comment Block! }} 67890");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "12345  67890", out->str);
+	CuAssertStrEquals(tc, "12345  67890", out->text);
 
-	d_string_free(source, true);
-	d_string_free(out, true);
+	text_buffer_free(source, 1);
+	text_buffer_free(out, 1);
 }
 #endif
 

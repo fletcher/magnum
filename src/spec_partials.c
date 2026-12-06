@@ -63,16 +63,20 @@ indentation, and prepended to each line of the partial before rendering.
 #include <string.h>
 #include <unistd.h>
 
-#include "d_string.h"
+#include "text_buffer.h"
 #include "libMagnum.h"
 
 
 #ifdef TEST
 #include "CuTest.h"
 
+static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	text_buffer_append_text(b, text, strlen(text));
+}
+
 void Test_magnum_spec_partials(CuTest * tc) {
-	DString * source = d_string_new("");
-	DString * out = d_string_new("");
+	text_buffer * source = text_buffer_new(0);
+	text_buffer * out = text_buffer_new(0);
 
 	// Determine current directory
 	char cwd[PATH_MAX];
@@ -83,94 +87,94 @@ void Test_magnum_spec_partials(CuTest * tc) {
 
 	// Basic Behavior
 	// The greater-than operator should expand to the named partial.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{>text1}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{>text1}}\"");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "\"from partial\"", out->str);
+	CuAssertStrEquals(tc, "\"from partial\"", out->text);
 
 	// Failed Lookup
 	// The empty string should be used when the named partial is not found.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{>text2}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{>text2}}\"");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "\"\"", out->str);
+	CuAssertStrEquals(tc, "\"\"", out->text);
 
 	// Context
 	// The greater-than operator should operate within the current context.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\"{{>partial1}}\"");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\"{{>partial1}}\"");
 	magnum_populate_from_string(source, "{\"text\":\"content\"}", out, cwd);
-	CuAssertStrEquals(tc, "\"*content*\"", out->str);
+	CuAssertStrEquals(tc, "\"*content*\"", out->text);
 
 	// Recursion
 	// The greater-than operator should properly recurse.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{>node1}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{>node1}}");
 	magnum_populate_from_string(source, "{\"content\":\"X\",\"nodes\":[{\"content\":\"Y\",\"nodes\":[]}]}", out, cwd);
-	CuAssertStrEquals(tc, "X<Y<>>", out->str);
+	CuAssertStrEquals(tc, "X<Y<>>", out->text);
 
 	// Surrounding Whitespace
 	// The greater-than operator should not alter surrounding whitespace.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "| {{>partial2}} |");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "| {{>partial2}} |");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "| \t|\t |", out->str);
+	CuAssertStrEquals(tc, "| \t|\t |", out->text);
 
 	// Inline Indentation
 	// Whitespace should be left untouched.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{data}}  {{> partial3}}\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{data}}  {{> partial3}}\n");
 	magnum_populate_from_string(source, "{\"data\":\"|\"}", out, cwd);
-	CuAssertStrEquals(tc, "  |  >\n>\n", out->str);
+	CuAssertStrEquals(tc, "  |  >\n>\n", out->text);
 
 	// Standalone Line Endings
 	// "\r\n" should be considered a newline for standalone tags.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|\r\n{{>partial4}}\r\n|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|\r\n{{>partial4}}\r\n|");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "|\r\n>|", out->str);
+	CuAssertStrEquals(tc, "|\r\n>|", out->text);
 
 	// Standalone Without Previous Line
 	// Standalone tags should not require a newline to precede them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "  {{>partial5}}\n>");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "  {{>partial5}}\n>");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, "  >\n  >>", out->str);
+	CuAssertStrEquals(tc, "  >\n  >>", out->text);
 
 	// Standalone Without Newline
 	// Standalone tags should not require a newline to follow them.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, ">\n  {{>partial6}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, ">\n  {{>partial6}}");
 	magnum_populate_from_string(source, "{}", out, cwd);
-	CuAssertStrEquals(tc, ">\n  >\n  >", out->str);
+	CuAssertStrEquals(tc, ">\n  >\n  >", out->text);
 
 	// Standalone Indentation
 	// Each line of the partial should be indented before rendering.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "\\\n {{>partial7}}\n/\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "\\\n {{>partial7}}\n/\n");
 	magnum_populate_from_string(source, "{\"content\":\"<\\n->\"}", out, cwd);
-	CuAssertStrEquals(tc, "\\\n |\n <\n->\n |\n/\n", out->str);
+	CuAssertStrEquals(tc, "\\\n |\n <\n->\n |\n/\n", out->text);
 
 	// Padding Whitespace
 	// Superfluous in-tag whitespace should be ignored.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "|{{> partial8 }}|");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "|{{> partial8 }}|");
 	magnum_populate_from_string(source, "{\"boolean\":true}", out, cwd);
-	CuAssertStrEquals(tc, "|[]|", out->str);
+	CuAssertStrEquals(tc, "|[]|", out->text);
 
-	d_string_free(source, true);
-	d_string_free(out, true);
+	text_buffer_free(source, 1);
+	text_buffer_free(out, 1);
 }
 #endif
 

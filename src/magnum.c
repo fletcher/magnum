@@ -1,6 +1,6 @@
 /**
 
-	Magnum -- C implementation of Mustache logic-less templates
+	libMagnum -- C implementation of Mustache logic-less templates
 
 	@file magnum.c
 
@@ -10,35 +10,14 @@
 	@author	Fletcher T. Penney
 	@bug
 
-
 **/
 
 /*
 
-	Copyright © 2017-2019 Fletcher T. Penney.
-
-	The `magnum` project is released under the MIT License.
-
-	d_string.c and d_string.h are from the MultiMarkdown v6 project:
-
-		https://github.com/fletcher/MultiMarkdown-6/
-
-	MMD 6 is released under both the MIT License.
-
-	parson is Copyright (c) 2012 - 2017 Krzysztof Gabis and is licensed under
-	the MIT License.
-
-	Portions inspired by `mustach` by José Bollo <jobol@nonadev.net>, licensed
-	under the Apache License, Version 2.0:
-
-		http://www.apache.org/licenses/LICENSE-2.0
+	Copyright © 2017-2026 Fletcher T. Penney.
 
 
-	CuTest is released under the zlib/libpng license. See CuTest.c for the text
-	of the license.
-
-
-	## The MIT License ##
+	MIT License
 
 	Permission is hereby granted, free of charge, to any person obtaining a copy
 	of this software and associated documentation files (the "Software"), to deal
@@ -47,29 +26,30 @@
 	copies of the Software, and to permit persons to whom the Software is
 	furnished to do so, subject to the following conditions:
 
-	The above copyright notice and this permission notice shall be included in
-	all copies or substantial portions of the Software.
+	The above copyright notice and this permission notice shall be included in all
+	copies or substantial portions of the Software.
 
 	THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 	IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 	FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 	AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 	LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-	OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-	THE SOFTWARE.
+	OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+	SOFTWARE.
 
 */
 
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#include "d_string.h"
-#include "file.h"
-#include "json.h"
 #include "libMagnum.h"
+
+#include "file.h"
 #include "parson.h"
+#include "text_buffer.h"
 
 
 #ifdef TEST
@@ -90,15 +70,19 @@
 #endif
 
 
+static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	text_buffer_append_text(b, text, strlen(text));
+}
+
 /// Track JSON data and pointer to current object
 struct closure {
-	JSON_Value 	*	root;		//!< Root data value
-	int					depth;		//!< Depth in stack
-	DString 	*		out;		//!< Output destination
+	JSON_Value *	root;		//!< Root data value
+	int				depth;		//!< Depth in stack
+	text_buffer *	out;		//!< Output destination
 
 	const char 	*	directory;	//!< Initial search directory for partials
 
-	int (*load_partial)(char *, DString *, struct closure *, char **);
+	int (*load_partial)(char *, text_buffer *, struct closure *, char **);
 
 	struct {
 		JSON_Value *	container;
@@ -164,51 +148,51 @@ static JSON_Value * find(struct closure * c, const char * name) {
 
 
 // Indent each line of partial
-void indent_text(DString * text, const char * indent, size_t indent_len) {
+void indent_text(text_buffer * text, const char * indent, size_t indent_len) {
 	if (indent && indent_len) {
-		DString * replace = d_string_new("");
-		d_string_append_c_array(replace, indent, indent_len);
+		text_buffer * replace = text_buffer_new(0);
+		text_buffer_append_text(replace, indent, indent_len);
 
 		// Preserve Windows line endings
-		d_string_replace_text_in_range(text, 0, -1, "\r\n", "!!MAGNUMWINDOWSLINEENDING!!");
+		text_buffer_replace_string(text, "\r\n", "!!MAGNUMWINDOWSLINEENDING!!");
 
 		// Mac Classic line endings
-		d_string_prepend(replace, "\r");
-		d_string_replace_text_in_range(text, 0, -1, "\r", replace->str);
+		text_buffer_prepend_text(replace, "\r", 1);
+		text_buffer_replace_string(text, "\r", replace->text);
 
 		// Unix line endings
-		d_string_erase(replace, 0, 1);
-		d_string_prepend(replace, "\n");
-		d_string_replace_text_in_range(text, 0, -1, "\n", replace->str);
+		text_buffer_delete_range(replace, 0, 1);
+		text_buffer_prepend_text(replace, "\n", 1);
+		text_buffer_replace_string(text, "\n", replace->text);
 
 		// Windows line endings
-		d_string_prepend(replace, "\r");
-		d_string_replace_text_in_range(text, 0, -1, "!!MAGNUMWINDOWSLINEENDING!!", replace->str);
+		text_buffer_prepend_text(replace, "\r", 1);
+		text_buffer_replace_string(text, "!!MAGNUMWINDOWSLINEENDING!!", replace->text);
 
-		d_string_free(replace, true);
+		text_buffer_free(replace, 1);
 	}
 }
 
 
 // Load partial
-static int load_partial(char * name, DString * partial, struct closure * c, char ** search_directory) {
+static int load_partial(char * name, text_buffer * partial, struct closure * c, char ** search_directory) {
 	// Require search_directory to enable partials
 	if (*search_directory == NULL) {
 		return -1;
 	}
 
-	DString * load;
+	text_buffer * load;
 
 	// Check for partial from current directory
-	char * target = path_from_dir_base(*search_directory, name);
-	load = scan_file(target);
+	char * target = concatenate_paths(*search_directory, name, 1);
+	load = buffer_filename(target, 0);
 
 	if ((load == NULL) && (c->directory)) {
 		// Check at starting directory
 		free(target);
 
-		target = path_from_dir_base(c->directory, name);
-		load = scan_file(target);
+		target = concatenate_paths(c->directory, name, 1);
+		load = buffer_filename(target, 0);
 	}
 
 	if (load == NULL) {
@@ -221,12 +205,12 @@ static int load_partial(char * name, DString * partial, struct closure * c, char
 	split_path_file(search_directory, NULL, target);
 	free(target);
 
-	// Copy contents to partial DString
-	free(partial->str);
-	partial->str = load->str;
-	partial->currentStringLength = load->currentStringLength;
+	// Copy contents to partial text_buffer
+	free(partial->text);
+	partial->text = load->text;
+	partial->len = load->len;
 
-	d_string_free(load, false);
+	text_buffer_free(load, 0);
 
 	return 0;
 }
@@ -249,19 +233,19 @@ static int print_raw(const char * name, struct closure * closure) {
 		while (*c) {
 			switch (*c) {
 				case '\"':
-					d_string_append_c(closure->out, '\\');
-					d_string_append_c(closure->out, '\"');
+					text_buffer_append_c(closure->out, '\\');
+					text_buffer_append_c(closure->out, '\"');
 					break;
 
 				case '\\':
 					if (*++c == '/') {
 
 					} else {
-						d_string_append_c(closure->out, '\\');
+						text_buffer_append_c(closure->out, '\\');
 					}
 
 				default:
-					d_string_append_c(closure->out, *c);
+					text_buffer_append_c(closure->out, *c);
 					break;
 			}
 
@@ -344,7 +328,7 @@ void nDecimals (char * s, double d, int n) {
 
 /// Clean up double numbers for printing -- should be reasonable for "normal" numbers,
 /// but obviously some scientific uses may have difficulty
-void print_double(DString * out, double value) {
+void print_double(text_buffer * out, double value) {
 	char buf[50];
 
 	if (value > 1.0 ) {
@@ -363,36 +347,36 @@ void print_double(DString * out, double value) {
 	}
 
 	// Append it
-	d_string_append(out, buf);
+	text_buffer_append_text_helper(out, buf);
 }
 
 
 #ifdef TEST
 void Test_print_double(CuTest * tc) {
-	DString * out = d_string_new("");
+	text_buffer * out = text_buffer_new(0);
 	double d = 1234567890123456;
 
 	print_double(out, d);
-	CuAssertStrEquals(tc, "1234567890123456", out->str);
-	d_string_erase(out, 0, -1);
+	CuAssertStrEquals(tc, "1234567890123456", out->text);
+	text_buffer_delete_range(out, 0, -1);
 
 	d = 3.1415926535897932384626433832795028841971693993751058209749445923;
 	print_double(out, d);
-	CuAssertStrEquals(tc, "3.141593", out->str);
-	d_string_erase(out, 0, -1);
+	CuAssertStrEquals(tc, "3.141593", out->text);
+	text_buffer_delete_range(out, 0, -1);
 
 
 	d = 0.000004999000004999;
 	print_double(out, d);
-	CuAssertStrEquals(tc, "0.000004999000005", out->str);
-	d_string_erase(out, 0, -1);
+	CuAssertStrEquals(tc, "0.000004999000005", out->text);
+	text_buffer_delete_range(out, 0, -1);
 
 	d = 0.000004999000000000;
 	print_double(out, d);
-	CuAssertStrEquals(tc, "0.000004999", out->str);
-	d_string_erase(out, 0, -1);
+	CuAssertStrEquals(tc, "0.000004999", out->text);
+	text_buffer_delete_range(out, 0, -1);
 
-	d_string_free(out, true);
+	text_buffer_free(out, 1);
 }
 #endif
 
@@ -411,19 +395,19 @@ static int print(const char * name, struct closure * c, int escape) {
 					do {
 						switch (*s) {
 							case '>':
-								d_string_append_c_array(c->out, "&gt;", 4);
+								text_buffer_append_text(c->out, "&gt;", 4);
 								break;
 
 							case '<':
-								d_string_append_c_array(c->out, "&lt;", 4);
+								text_buffer_append_text(c->out, "&lt;", 4);
 								break;
 
 							case '&':
-								d_string_append_c_array(c->out, "&amp;", 5);
+								text_buffer_append_text(c->out, "&amp;", 5);
 								break;
 
 							case '\"':
-								d_string_append_c_array(c->out, "&quot;", 6);
+								text_buffer_append_text(c->out, "&quot;", 6);
 								break;
 
 							case '\0':
@@ -432,12 +416,12 @@ static int print(const char * name, struct closure * c, int escape) {
 								break;
 
 							default:
-								d_string_append_c(c->out, *s);
+								text_buffer_append_c(c->out, *s);
 								break;
 						}
 					} while (*++s);
 				} else {
-					d_string_append(c->out, json_value_get_string(v));
+					text_buffer_append_text_helper(c->out, json_value_get_string(v));
 				}
 
 				break;
@@ -559,7 +543,7 @@ static int json_enter(const char * name, struct closure * c) {
 }
 
 
-static int parse(DString * source, const char * opener, const char * closer, struct closure * closure, const char * search_directory) {
+static int parse(text_buffer * source, const char * opener, const char * closer, struct closure * closure, const char * search_directory) {
 	if (source == NULL) {
 		return -1;
 	}
@@ -596,7 +580,7 @@ static int parse(DString * source, const char * opener, const char * closer, str
 
 	size_t l;
 
-	DString * partial;
+	text_buffer * partial;
 	char * dir;
 	const char * indent;
 	size_t indent_len;
@@ -604,13 +588,13 @@ static int parse(DString * source, const char * opener, const char * closer, str
 	int standalone;
 
 	// Find first tag
-	start = strstr(source->str, op);
-	stop = source->str;
+	start = strstr(source->text, op);
+	stop = source->text;
 
 	while (start) {
 		// Copy anything before tag
 		if (visible) {
-			d_string_append_c_array(closure->out, stop, start - stop);
+			text_buffer_append_text(closure->out, stop, start - stop);
 		}
 
 		// Find end of tag
@@ -625,12 +609,12 @@ static int parse(DString * source, const char * opener, const char * closer, str
 		standalone = 0;
 		key = start;
 
-		while ((key > source->str) &&
+		while ((key > source->text) &&
 				((*(key - 1) == ' ') || (*(key - 1) == '\t'))) {
 			key--;
 		}
 
-		if ((key == source->str) ||
+		if ((key == source->text) ||
 				((*(key - 1) == '\n') || (*(key - 1) == '\r'))) {
 			// Check after tag
 			key = stop + close_len;
@@ -831,7 +815,7 @@ static int parse(DString * source, const char * opener, const char * closer, str
 
 				//  Partial
 				if (visible) {
-					partial = d_string_new("");
+					partial = text_buffer_new(0);
 					dir = my_strdup(search_directory);
 
 					rc = (*(closure->load_partial))(key_name, partial, closure, &dir);
@@ -841,7 +825,7 @@ static int parse(DString * source, const char * opener, const char * closer, str
 						indent = start;
 						indent_len = 0;
 
-						while ((indent > source->str) &&
+						while ((indent > source->text) &&
 								((*(indent - 1) == ' ') || (*(indent - 1) == '\t'))) {
 							indent--;
 							indent_len++;
@@ -854,11 +838,11 @@ static int parse(DString * source, const char * opener, const char * closer, str
 						rc = parse(partial, "{{", "}}", closure, dir);
 					} else if (rc == -2) {
 						// If rc == -2, don't parse the partial, but just insert the resulting text
-						d_string_append_c_array(closure->out, partial->str, partial->currentStringLength);
+						text_buffer_append_text(closure->out, partial->text, partial->len);
 					}
 
 					free(dir);
-					d_string_free(partial, true);
+					text_buffer_free(partial, 1);
 				}
 
 				break;
@@ -890,11 +874,11 @@ static int parse(DString * source, const char * opener, const char * closer, str
 
 		if (standalone) {
 			// Trim leading whitespace
-			if (closure->out->currentStringLength) {
-				while (closure->out->currentStringLength &&
-						((closure->out->str[closure->out->currentStringLength - 1] == ' ') ||
-						 (closure->out->str[closure->out->currentStringLength - 1] == '\t'))) {
-					d_string_erase(closure->out, closure->out->currentStringLength - 1, 1);
+			if (closure->out->len) {
+				while (closure->out->len &&
+						((closure->out->text[closure->out->len - 1] == ' ') ||
+						 (closure->out->text[closure->out->len - 1] == '\t'))) {
+					text_buffer_delete_range(closure->out, closure->out->len - 1, 1);
 				}
 			}
 
@@ -915,8 +899,8 @@ static int parse(DString * source, const char * opener, const char * closer, str
 
 	// Copy anything after last tag
 	if (visible && stop) {
-		if (stop - source->str < source->currentStringLength) {
-			d_string_append_c_array(closure->out, stop, source->currentStringLength - (stop - source->str));
+		if (stop - source->text < source->len) {
+			text_buffer_append_text(closure->out, stop, source->len - (stop - source->text));
 		}
 	}
 
@@ -927,7 +911,7 @@ static int parse(DString * source, const char * opener, const char * closer, str
 
 /// Given a source string, populate it using data from a JSON value.
 /// The resulting text will be appended to `out`.
-int magnum_populate_from_json(DString * source, JSON_Value * json, DString * out, const char * search_directory, int (*load_p)(char *, DString *, struct closure *, char **)) {
+int magnum_populate_from_json(text_buffer * source, JSON_Value * json, text_buffer * out, const char * search_directory, int (*load_p)(char *, text_buffer *, struct closure *, char **)) {
 	int rc;
 
 	struct closure c;
@@ -959,7 +943,7 @@ int magnum_populate_from_json(DString * source, JSON_Value * json, DString * out
 
 /// Given a source string, populate it using data from a JSON string.
 /// The resulting text will be appended to `out`.
-int magnum_populate_from_string(DString * source, const char * string, DString * out, const char * search_directory) {
+int magnum_populate_from_string(text_buffer * source, const char * string, text_buffer * out, const char * search_directory) {
 	JSON_Value * v = json_parse_string(string);
 
 	int rc = magnum_populate_from_json(source, v, out, search_directory, NULL);
@@ -973,7 +957,7 @@ int magnum_populate_from_string(DString * source, const char * string, DString *
 
 /// Given a source string, populate it using data from a JSON string, using a custom load_partial routine
 /// The resulting text will be appended to `out`.
-int magnum_populate_from_string_custom_partial(DString * source, const char * string, DString * out, const char * search_directory, int (*load_p)(char *, DString *, struct closure *, char **)) {
+int magnum_populate_from_string_custom_partial(text_buffer * source, const char * string, text_buffer * out, const char * search_directory, int (*load_p)(char *, text_buffer *, struct closure *, char **)) {
 	JSON_Value * v = json_parse_string(string);
 
 	int rc = magnum_populate_from_json(source, v, out, search_directory, load_p);
@@ -986,7 +970,7 @@ int magnum_populate_from_string_custom_partial(DString * source, const char * st
 
 /// Given a source string, populate it using data from a JSON file.
 /// The resulting text will be appended to `out`.
-int magnum_populate_from_file(DString * source, const char * fname, DString * out, const char * search_directory) {
+int magnum_populate_from_file(text_buffer * source, const char * fname, text_buffer * out, const char * search_directory) {
 	JSON_Value * v = json_parse_file(fname);
 
 	int rc = magnum_populate_from_json(source, v, out, search_directory, NULL);
@@ -1002,21 +986,21 @@ int magnum_populate_from_file(DString * source, const char * fname, DString * ou
 int magnum_populate_char_only(const char * source, const char * string, char ** out, const char * search_directory) {
 	JSON_Value * v = json_parse_string(string);
 
-	DString * d_source = d_string_new("");
-	free(d_source->str);
-	d_source->str = (char *) source;
-	d_source->currentStringLength = strlen(source);
+	text_buffer * d_source = text_buffer_new(0);
+	free(d_source->text);
+	d_source->text = (char *) source;
+	d_source->len = strlen(source);
 
-	DString * temp = d_string_new("");
+	text_buffer * temp = text_buffer_new(0);
 
 	int rc = magnum_populate_from_json(d_source, v, temp, search_directory, NULL);
 
 	json_value_free(v);
 
-	*out = temp->str;
-	d_string_free(temp, false);
+	*out = temp->text;
+	text_buffer_free(temp, 0);
 
-	d_string_free(d_source, false);
+	text_buffer_free(d_source, 0);
 
 	return rc;
 }
@@ -1024,104 +1008,104 @@ int magnum_populate_char_only(const char * source, const char * string, char ** 
 
 #ifdef TEST
 void Test_magnum(CuTest * tc) {
-	DString * source = d_string_new("");
-	DString * out = d_string_new("");
+	text_buffer * source = text_buffer_new(0);
+	text_buffer * out = text_buffer_new(0);
 
 	// Basic flat test
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "A\n\n{{ foo }}\n\n{{bar}}\n\nB\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "A\n\n{{ foo }}\n\n{{bar}}\n\nB\n");
 	magnum_populate_from_string(source, "{ \"foo\" : \"one\", \"bar\" : 42 }", out, NULL);
-	CuAssertStrEquals(tc, "A\n\none\n\n42\n\nB\n", out->str);
+	CuAssertStrEquals(tc, "A\n\none\n\n42\n\nB\n", out->text);
 
 
 	// Simple array
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{#items}}\n    <li><a href=\"{{url}}\">{{name}}</a></li>\n{{/items}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{#items}}\n    <li><a href=\"{{url}}\">{{name}}</a></li>\n{{/items}}");
 	magnum_populate_from_string(source, "{\n  \"items\": [\n      {\"name\": \"red\", \"first\": true, \"url\": \"#Red\"},\n      {\"name\": \"green\", \"link\": true, \"url\": \"#Green\"},\n      {\"name\": \"blue\", \"link\": true, \"url\": \"#Blue\"}\n  ]\n}",
 								out, NULL);
 	CuAssertStrEquals(tc, "    <li><a href=\"#Red\">red</a></li>\n    <li><a href=\"#Green\">green</a></li>\n    <li><a href=\"#Blue\">blue</a></li>\n",
-					  out->str);
+					  out->text);
 
 	// Array with value testing
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "<h1>{{header}}</h1>\n{{#bug}}\n{{/bug}}\n\n{{#items}}\n  {{#first}}\n    <li><strong>{{name}}</strong></li>\n  {{/first}}\n  {{#link}}\n    <li><a href=\"{{url}}\">{{name}}</a></li>\n  {{/link}}\n{{/items}}\n\n{{#empty}}\n  <p>The list is empty.</p>\n{{/empty}}\n\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "<h1>{{header}}</h1>\n{{#bug}}\n{{/bug}}\n\n{{#items}}\n  {{#first}}\n    <li><strong>{{name}}</strong></li>\n  {{/first}}\n  {{#link}}\n    <li><a href=\"{{url}}\">{{name}}</a></li>\n  {{/link}}\n{{/items}}\n\n{{#empty}}\n  <p>The list is empty.</p>\n{{/empty}}\n\n");
 	magnum_populate_from_string(source, "{\n  \"header\": \"Colors\",\n  \"items\": [\n      {\"name\": \"red\", \"first\": true, \"url\": \"#Red\"},\n      {\"name\": \"green\", \"link\": true, \"url\": \"#Green\"},\n      {\"name\": \"blue\", \"link\": true, \"url\": \"#Blue\"}\n  ],\n  \"empty\": false\n}\n",
 								out, NULL);
 	CuAssertStrEquals(tc, "<h1>Colors</h1>\n\n    <li><strong>red</strong></li>\n    <li><a href=\"#Green\">green</a></li>\n    <li><a href=\"#Blue\">blue</a></li>\n\n\n",
-					  out->str);
+					  out->text);
 
 	// Array with value testing
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{#empty}}\n  <p>The list is empty.</p>\n{{/empty}}\n\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{#empty}}\n  <p>The list is empty.</p>\n{{/empty}}\n\n");
 	magnum_populate_from_string(source, "{\n  \"header\": \"Colors\",\n  \"items\": [\n      {\"name\": \"red\", \"first\": true, \"url\": \"#Red\"},\n      {\"name\": \"green\", \"link\": true, \"url\": \"#Green\"},\n      {\"name\": \"blue\", \"link\": true, \"url\": \"#Blue\"}\n  ],\n  \"empty\": false\n}\n",
 								out, NULL);
 	CuAssertStrEquals(tc, "\n",
-					  out->str);
+					  out->text);
 
 	// Non-false values
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{#person?}}Hi {{name}}!{{/person?}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{#person?}}Hi {{name}}!{{/person?}}");
 	magnum_populate_from_string(source, "{\"person?\": { \"name\": \"Jon\" }}", out, NULL);
-	CuAssertStrEquals(tc, "Hi Jon!", out->str);
+	CuAssertStrEquals(tc, "Hi Jon!", out->text);
 
 	// Comments
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "Foo{{! This is a comment}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "Foo{{! This is a comment}}");
 	magnum_populate_from_string(source, "{}", out, NULL);
-	CuAssertStrEquals(tc, "Foo", out->str);
+	CuAssertStrEquals(tc, "Foo", out->text);
 
 
 	// Change delimiter
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "* {{default_tags}}\n{{=<% %>=}}\n* <% erb_style_tags %>\n<%={{ }}=%>\n* {{ default_tags_again }}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "* {{default_tags}}\n{{=<% %>=}}\n* <% erb_style_tags %>\n<%={{ }}=%>\n* {{ default_tags_again }}");
 	magnum_populate_from_string(source, "{}", out, NULL);
-	CuAssertStrEquals(tc, "* \n* \n* ", out->str);
+	CuAssertStrEquals(tc, "* \n* \n* ", out->text);
 
 
 	// Section for number
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{#value}}The value is {{value}}{{/value}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{#value}}The value is {{value}}{{/value}}");
 	magnum_populate_from_string(source, "{ \"value\" : 50 }", out, NULL);
-	CuAssertStrEquals(tc, "The value is 50", out->str);
+	CuAssertStrEquals(tc, "The value is 50", out->text);
 
-	d_string_erase(out, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
 	magnum_populate_from_string(source, "{ \"value\" : 0.0 }", out, NULL);
-	CuAssertStrEquals(tc, "", out->str);
+	CuAssertStrEquals(tc, "", out->text);
 
 
 	// Section for string
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{#value}}The value is {{value}}{{/value}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{#value}}The value is {{value}}{{/value}}");
 	magnum_populate_from_string(source, "{ \"value\" : \"50\" }", out, NULL);
-	CuAssertStrEquals(tc, "The value is 50", out->str);
+	CuAssertStrEquals(tc, "The value is 50", out->text);
 
-	d_string_erase(out, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
 	magnum_populate_from_string(source, "{ \"value\" : \"\" }", out, NULL);
-	CuAssertStrEquals(tc, "The value is ", out->str);
+	CuAssertStrEquals(tc, "The value is ", out->text);
 
-	d_string_erase(out, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
 	magnum_populate_from_string(source, "{  }", out, NULL);
-	CuAssertStrEquals(tc, "", out->str);
+	CuAssertStrEquals(tc, "", out->text);
 
 	// Empty string
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "foo = \"{{foo}}\"\nbar = \"{{bar}}\"\n");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "foo = \"{{foo}}\"\nbar = \"{{bar}}\"\n");
 	magnum_populate_from_string(source, "{ \"foo\": \"\", \"bar\": \"BAR\"}", out, NULL);
-	CuAssertStrEquals(tc, "foo = \"\"\nbar = \"BAR\"\n", out->str);
+	CuAssertStrEquals(tc, "foo = \"\"\nbar = \"BAR\"\n", out->text);
 
 
-	d_string_free(source, true);
-	d_string_free(out, true);
+	text_buffer_free(source, 1);
+	text_buffer_free(out, 1);
 
 
 	// Char only

@@ -49,16 +49,20 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "d_string.h"
+#include "text_buffer.h"
 #include "libMagnum.h"
 
 
 #ifdef TEST
 #include "CuTest.h"
 
+static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	text_buffer_append_text(b, text, strlen(text));
+}
+
 void Test_magnum_spec_magnum(CuTest * tc) {
-	DString * source = d_string_new("");
-	DString * out = d_string_new("");
+	text_buffer * source = text_buffer_new(0);
+	text_buffer * out = text_buffer_new(0);
 
 	// Determine current directory
 	char cwd[PATH_MAX];
@@ -69,22 +73,22 @@ void Test_magnum_spec_magnum(CuTest * tc) {
 
 	// Literal JSON
 	// '$' indicates that the template should should be replaced with the raw JSON.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{$person}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{$person}}");
 	magnum_populate_from_string(source, "{\"person\":{\"name\":\"John Doe\",\"age\":35,\"title\":\"King of the World\"}}", out, cwd);
-	CuAssertStrEquals(tc, "{\\\"name\\\":\\\"John Doe\\\",\\\"age\\\":35,\\\"title\\\":\\\"King of the World\\\"}", out->str);
+	CuAssertStrEquals(tc, "{\\\"name\\\":\\\"John Doe\\\",\\\"age\\\":35,\\\"title\\\":\\\"King of the World\\\"}", out->text);
 
 	// Escaped tag names
 	// ':' indicates that the rest of the tag name should be used literally.
-	d_string_erase(source, 0, -1);
-	d_string_erase(out, 0, -1);
-	d_string_append(source, "{{:>text}}");
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{:>text}}");
 	magnum_populate_from_string(source, "{\">text\":\"templated text\"}", out, cwd);
-	CuAssertStrEquals(tc, "templated text", out->str);
+	CuAssertStrEquals(tc, "templated text", out->text);
 
-	d_string_free(source, true);
-	d_string_free(out, true);
+	text_buffer_free(source, 1);
+	text_buffer_free(out, 1);
 }
 #endif
 

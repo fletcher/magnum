@@ -18,12 +18,12 @@ cmake_minimum_required(VERSION 3.29)
 set (My_Project_Title "libMagnum")
 set (My_Project_Description "C implementation of Mustache logic-less templates")
 set (My_Project_Author "Fletcher T. Penney")
-set (My_Project_Revised_Date "2024-10-11")
-set (My_Project_Version_Major 1)
-set (My_Project_Version_Minor 3)
+set (My_Project_Revised_Date "2026-12-06")
+set (My_Project_Version_Major 2)
+set (My_Project_Version_Minor 0)
 set (My_Project_Version_Patch 0)
 
-set (My_Project_Copyright_Date "2017-2024")
+set (My_Project_Copyright_Date "2017-2026")
 
 set (My_Project_Identifier "net.multimarkdown.magnum")
 
@@ -36,10 +36,9 @@ string(TIMESTAMP My_Build_Date "%Y-%m-%d" UTC)
 set(src_files
 	src/magnum.c
 
-	src/d_string.c
 	src/file.c
-	src/json.c
 	src/parson.c
+	src/text_buffer.c
 )
 
 set(public_headers
@@ -47,10 +46,9 @@ set(public_headers
 )
 
 set(private_headers
-	src/d_string.h
 	src/file.h
-	src/json.h
 	src/parson.h
+	src/text_buffer.h
 
 	version.h
 )
@@ -401,14 +399,27 @@ else()
 	endif (APPLE)
 
 	# Install Target
-	install (TARGETS magnum
+	install (TARGETS ${My_Project_Title_Clean}
 		DESTINATION bin
 		COMPONENT Main
 	)
-	set (CPACK_COMPONENT_MAIN_DISPLAY_NAME "Magnum")
-	set (CPACK_COMPONENT_MAIN_DESCRIPTION "Install magnum.")
+	set (CPACK_COMPONENT_MAIN_DISPLAY_NAME "${My_Project_Title}")
+	set (CPACK_COMPONENT_MAIN_DESCRIPTION "Install ${My_Project_Title}.")
 
-	set (CPACK_COMPONENTS_ALL Main)
+	if (public_headers)
+		# Install Headers
+		install(FILES
+			${public_headers}
+			DESTINATION include/${My_Project_Title}
+			COMPONENT Headers
+		)
+		set (CPACK_COMPONENT_HEADERS_DISPLAY_NAME "Development")
+		set (CPACK_COMPONENT_HEADERS_DESCRIPTION "Install the public headers for development use.")
+
+		set (CPACK_COMPONENTS_ALL Main Headers)
+	else (public_headers)
+		set (CPACK_COMPONENTS_ALL Main)
+	endif (public_headers)
 
 	# Install Documentation
 	install(FILES
