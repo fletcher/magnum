@@ -1088,24 +1088,36 @@ int magnum_populate_from_file(text_buffer * source, const char * fname, text_buf
 /// Simplified method to allow use without any other included files.
 /// Useful if you have no other need for parson or d_string
 int magnum_populate_char_only(const char * source, const char * string, char ** out, const char * search_directory) {
-	JSON_Value * v = json_parse_string(string);
+	if (out == NULL) {
+		return -1;
+	}
 
-	text_buffer * d_source = text_buffer_new(0);
-	free(d_source->text);
-	d_source->text = (char *) source;
-	d_source->len = strlen(source);
+	*out = NULL;
 
-	text_buffer * temp = text_buffer_new(0);
+	if (source == NULL) {
+		return -1;
+	}
 
-	int rc = magnum_populate_from_json(d_source, v, temp, search_directory, NULL);
+	text_buffer input = {
+		.text = (char *) source,
+		.len = strlen(source)
+	};
 
-	json_value_free(v);
+	text_buffer * rendered = text_buffer_new(0);
 
-	*out = temp->text;
-	text_buffer_free(temp, 0);
+	if (rendered == NULL) {
+		return -1;
+	}
 
-	text_buffer_free(d_source, 0);
+	int rc = magnum_populate_from_string(&input, string, rendered, search_directory);
 
+	if (rc < 0) {
+		text_buffer_free(rendered, 1);
+		return rc;
+	}
+
+	*out = rendered->text;
+	text_buffer_free(rendered, 0);
 	return rc;
 }
 
