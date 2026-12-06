@@ -868,6 +868,10 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 					free(dir);
 					text_buffer_free(partial, 1);
+
+					if (rc == -1 || rc == -2) {
+						rc = 0;
+					}
 				}
 
 				break;
