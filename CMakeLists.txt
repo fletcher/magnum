@@ -43,12 +43,13 @@ set(src_files
 
 set(public_headers
 	src/libMagnum.h
+
+	src/parson.h
+	src/text_buffer.h
 )
 
 set(private_headers
 	src/file.h
-	src/parson.h
-	src/text_buffer.h
 
 	version.h
 )
@@ -403,6 +404,11 @@ else()
 		DESTINATION bin
 		COMPONENT Main
 	)
+
+	if (TARGET magnum)
+		install(TARGETS magnum RUNTIME DESTINATION bin COMPONENT Main)
+	endif()
+
 	set (CPACK_COMPONENT_MAIN_DISPLAY_NAME "${My_Project_Title}")
 	set (CPACK_COMPONENT_MAIN_DESCRIPTION "Install ${My_Project_Title}.")
 
