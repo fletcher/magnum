@@ -239,11 +239,18 @@ int main(int argc, char * const argv[]) {
 				split_path_file(&dir, &file, absolute);
 
 				text_buffer * template = buffer_filename(*argv++, 0);
-				magnum_populate_from_json(template, j, out, dir, NULL);
+				int rc = magnum_populate_from_json(template, j, out, dir, NULL);
 
 				text_buffer_free(template, 1);
 				free(dir);
 				free(file);
+
+				if (rc < 0) {
+					fprintf(stderr, "Failed to render template '%s'\n", absolute);
+					free(absolute);
+					goto cleanup;
+				}
+
 				free(absolute);
 			} else {
 				text_buffer * template = buffer_file(stdin, 0);
@@ -255,6 +262,9 @@ int main(int argc, char * const argv[]) {
 
 		text_buffer_free(json_text, 1);
 		fwrite(out->text, out->len, 1, stdout);
+
+cleanup:
+		json_value_free(j);
 		text_buffer_free(out, 1);
 	}
 

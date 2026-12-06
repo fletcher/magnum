@@ -295,8 +295,9 @@ void morphNumericString (char * s, int n) {
 }
 
 
+// Deprecated?
 /// Round to this many decimal places
-void nDecimals (char * s, double d, int n) {
+void nDecimals (char * s, double d, int n, int buffer_len) {
 	int sz;
 	double d2;
 
@@ -322,32 +323,39 @@ void nDecimals (char * s, double d, int n) {
 
 	// Create format string then use it.
 
-	snprintf (s, 50, "%*.*f", sz, n, d);
+	snprintf (s, buffer_len, "%*.*f", sz, n, d);
 }
 
 
 /// Clean up double numbers for printing -- should be reasonable for "normal" numbers,
 /// but obviously some scientific uses may have difficulty
-void print_double(text_buffer * out, double value) {
-	char buf[50];
+static int print_double(text_buffer * out, double value) {
+	int precision = value > 1.0 ? 6 : 15;
 
-	if (value > 1.0 ) {
-		// "Big" numbers use max of 10 decimals
+	int length = snprintf(NULL, 0, "%.*f", precision, value);
 
-		// First, trim to 10 decimals -- TODO: Should this be fixed decimal place?  Total number of digits?
-		nDecimals(buf, value, 6);
-
-		// Clean up
-		morphNumericString(buf, 6);
-	} else {
-		// "Small" numbers use more
-
-		nDecimals(buf, value, 15);
-		morphNumericString(buf, 15);
+	if (length < 0) {
+		return -1;
 	}
+
+	char * buf = malloc((size_t) length + 1);
+
+	if (buf == NULL) {
+		return -1;
+	}
+
+	if (snprintf(buf, (size_t) length + 1, "%.*f", precision, value) != length) {
+		free(buf);
+		return -1;
+	}
+
+	// Clean up
+	morphNumericString(buf, precision);
 
 	// Append it
 	text_buffer_append_text_helper(out, buf);
+	free(buf);
+	return 0;
 }
 
 
@@ -476,15 +484,15 @@ static int json_enter(const char * name, struct closure * c) {
 	JSON_Value * v = find(c, name);
 	JSON_Array * a;
 
-	c->depth++;
-
-	if (c->depth == kMaxDepth) {
-		return -1;
-	}
-
 	if (v == NULL) {
 		return 0;
 	}
+
+	if (c->depth >= kMaxDepth - 1) {
+		return -1;
+	}
+
+	c->depth++;
 
 	switch (json_value_get_type(v)) {
 		case JSONArray:
@@ -760,10 +768,9 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 				rc = visible;
 
-				if (visible) {
-					if ((rc = json_enter(key_name, closure)) < 0) {
-						// Error
-					}
+				if (visible && (rc = json_enter(key_name, closure)) < 0) {
+					// Error
+					return rc;
 				}
 
 				// Leave breadcrumbs so we can return
