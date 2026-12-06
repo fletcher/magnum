@@ -112,39 +112,37 @@ static char * my_strdup(const char * source) {
 
 // Resolve `name` to find the proper value
 static JSON_Value * find(struct closure * c, const char * name) {
-	JSON_Object * o;
-	JSON_Value * v = NULL;
-	int i;
+	if (strcmp(name, ".") == 0) {
+		return c->stack[c->depth].val;
+	}
 
-	if (name[0] == '.' && name[1] == '\0') {
-		// {{.}} means we use the current value
-		v = c->stack[c->depth].val;
-	} else {
-		// Break name into key/value
+	const char * dot = strchr(name, '.');
+	char first[kMaxKeyLength + 1];
+	const char * lookup = name;
 
-		// Iterate
-		i = c->depth;
-		v = c->stack[i].val;
-		o = json_value_get_object(v);
+	if (dot != NULL) {
+		size_t len = (size_t) (dot - name);
 
-		while (i > 0 && !(json_object_dothas_value(o, name))) {
-			i--;
-			v = c->stack[i].val;
-
-			if (v) {
-				o = json_value_get_object(v);
-			}
-		}
-
-		// Not found
-		if (i < 0) {
+		if (len > kMaxKeyLength) {
 			return NULL;
 		}
 
-		v = json_object_dotget_value(o, name);
+		memcpy(first, name, len);
+		first[len] = '\0';
+		lookup = first;
 	}
 
-	return v;
+	for (int i = c->depth; i >= 0; i--) {
+		JSON_Object * object = json_value_get_object(c->stack[i].val);
+		JSON_Value * value = json_object_get_value(object, lookup);
+
+		if (value != NULL) {
+			return dot == NULL ? value
+				   : json_object_dotget_value(json_value_get_object(value), dot + 1);
+		}
+	}
+
+	return NULL;
 }
 
 
