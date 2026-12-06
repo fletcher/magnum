@@ -29,7 +29,7 @@
 
 
 # Add brackets to one-liners
---add-brackets
+# --add-brackets
 
 
 # Pad with blank lines
@@ -53,3 +53,4 @@
 # Excludes
 
 --ignore-exclude-errors
+
