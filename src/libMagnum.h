@@ -75,7 +75,7 @@ int magnum_populate_from_file(text_buffer * source, const char * fname, text_buf
 
 
 /// Simplified method to allow use without any other included files.
-/// Useful if you have no other need for parson or d_string
+/// Useful if you have no other need for parson or text_buffer
 int magnum_populate_char_only(const char * source, const char * string, char ** out, const char * search_directory);
 
 
