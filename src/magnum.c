@@ -627,6 +627,9 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 			text_buffer_append_text(closure->out, stop, start - stop);
 		}
 
+		size_t prefix_end = closure->out->len;
+		int copied_literal = visible;
+
 		// Find end of tag
 		stop = strstr(start + open_len, cl);
 
@@ -888,7 +891,11 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 							indent_len++;
 						}
 
-						indent_text(partial, indent, indent_len);
+						if (indent_text(partial, indent, indent_len) < 0) {
+							free(dir);
+							text_buffer_free(partial, 1);
+							return -1;
+						}
 					}
 
 					if (rc == 0) {
@@ -956,13 +963,10 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 
 		if (standalone) {
-			// Trim leading whitespace
-			if (closure->out->len) {
-				while (closure->out->len &&
-						((closure->out->text[closure->out->len - 1] == ' ') ||
-						 (closure->out->text[closure->out->len - 1] == '\t'))) {
-					text_buffer_delete_range(closure->out, closure->out->len - 1, 1);
-				}
+			// Remove only indentation copied from this tag's source line.
+			if (copied_literal && standalone_indent != 0 &&
+					(c != '>' || closure->out->len == prefix_end)) {
+				text_buffer_delete_range(closure->out, prefix_end - standalone_indent, standalone_indent);
 			}
 
 			// Trim trailing space
