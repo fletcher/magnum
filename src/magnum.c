@@ -1038,6 +1038,10 @@ int magnum_populate_from_json(text_buffer * source, JSON_Value * json, text_buff
 int magnum_populate_from_string(text_buffer * source, const char * string, text_buffer * out, const char * search_directory) {
 	JSON_Value * v = json_parse_string(string);
 
+	if (v == NULL) {
+		return -1;
+	}
+
 	int rc = magnum_populate_from_json(source, v, out, search_directory, NULL);
 
 	json_value_free(v);
@@ -1052,6 +1056,10 @@ int magnum_populate_from_string(text_buffer * source, const char * string, text_
 int magnum_populate_from_string_custom_partial(text_buffer * source, const char * string, text_buffer * out, const char * search_directory, int (*load_p)(char *, text_buffer *, struct closure *, char **)) {
 	JSON_Value * v = json_parse_string(string);
 
+	if (v == NULL) {
+		return -1;
+	}
+
 	int rc = magnum_populate_from_json(source, v, out, search_directory, load_p);
 
 	json_value_free(v);
@@ -1064,6 +1072,10 @@ int magnum_populate_from_string_custom_partial(text_buffer * source, const char 
 /// The resulting text will be appended to `out`.
 int magnum_populate_from_file(text_buffer * source, const char * fname, text_buffer * out, const char * search_directory) {
 	JSON_Value * v = json_parse_file(fname);
+
+	if (v == NULL) {
+		return -1;
+	}
 
 	int rc = magnum_populate_from_json(source, v, out, search_directory, NULL);
 
