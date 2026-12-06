@@ -280,7 +280,10 @@ int main(int argc, char * const argv[]) {
 			}
 		}
 
-		fwrite(out->text, out->len, 1, stdout);
+		if (fwrite(out->text, 1, out->len, stdout) != out->len || fflush(stdout) == EOF) {
+			fprintf(stderr, "Cannot write rendered output to stdout\n");
+			err = EXIT_FAILURE;
+		}
 
 cleanup:
 		text_buffer_free(json_text, 1);
