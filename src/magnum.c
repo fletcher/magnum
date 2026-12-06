@@ -566,6 +566,8 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 		const char *	key;
 		size_t			key_len;
 		const char  *	again;
+		char			opener[kMaxDelimiterLength + 1];
+		char			closer[kMaxDelimiterLength + 1];
 		int 			entered;
 		int				visible;
 	} stack[kMaxDepth];
@@ -777,7 +779,22 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 				// Leave breadcrumbs so we can return
 				stack[depth].key = key;
 				stack[depth].key_len = key_len;
-				stack[depth].again = stop;
+				stack[depth].again = stop + close_len;
+
+				if (standalone) {
+					stack[depth].again += strspn(stack[depth].again, " \t");
+
+					if (*stack[depth].again == '\r') {
+						stack[depth].again++;
+					}
+
+					if (*stack[depth].again == '\n') {
+						stack[depth].again++;
+					}
+				}
+
+				strcpy(stack[depth].opener, op);
+				strcpy(stack[depth].closer, cl);
 				stack[depth].entered = rc;
 				stack[depth].visible = visible;
 
@@ -806,7 +823,14 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 				}
 
 				if (rc) {
-					stop = stack[depth++].again;
+					stop = stack[depth].again;
+					strcpy(op, stack[depth].opener);
+					strcpy(cl, stack[depth].closer);
+					open_len = strlen(op);
+					close_len = strlen(cl);
+					depth++;
+					start = strstr(stop, op);
+					continue;
 				} else {
 					visible = stack[depth].visible;
 
