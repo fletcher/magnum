@@ -69,6 +69,10 @@ text_buffer * buffer_file(FILE * in, size_t capacity) {
 
 	char * text = malloc(sizeof(char) * capacity);
 
+	if (text == NULL) {
+		return NULL;
+	}
+
 	while ((bytes = fread(&text[size], sizeof(char), kBUFFERSIZE, in)) > 0) {
 		size += bytes;
 
@@ -87,12 +91,18 @@ text_buffer * buffer_file(FILE * in, size_t capacity) {
 		}
 	}
 
+	if (ferror(in)) {
+		free(text);
+		return NULL;
+	}
+
 	text_buffer * buffer = malloc(sizeof(text_buffer));
 
 	if (buffer) {
 		buffer->text = text;
 		buffer->len = size;
 		buffer->capacity = capacity;
+		buffer->padding = 0;
 		buffer->text[size] = '\0';
 
 		text_buffer_delete_bom(buffer);
