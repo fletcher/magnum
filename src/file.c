@@ -218,8 +218,11 @@ char * absolute_path_for_argument(const char * arg) {
 #ifdef PATH_MAX
 	// If PATH_MAX defined, use it
 	char absolute[PATH_MAX + 1];
-	realpath(arg, absolute);
-	result = my_strdup(absolute);
+
+	if (realpath(arg, absolute) != NULL) {
+		result = my_strdup(absolute);
+	}
+
 #else
 	// If undefined, then we *should* be able to use a NULL pointer to allocate
 	result = realpath(arg, NULL);

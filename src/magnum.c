@@ -186,14 +186,14 @@ static int load_partial(char * name, text_buffer * partial, struct closure * c, 
 
 	// Check for partial from current directory
 	char * target = concatenate_paths(*search_directory, name, 1);
-	load = buffer_filename(target, 0);
+	load = target != NULL ? buffer_filename(target, 0) : NULL;
 
 	if ((load == NULL) && (c->directory)) {
 		// Check at starting directory
 		free(target);
 
 		target = concatenate_paths(c->directory, name, 1);
-		load = buffer_filename(target, 0);
+		load = target != NULL ? buffer_filename(target, 0) : NULL;
 	}
 
 	if (load == NULL) {

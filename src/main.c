@@ -242,6 +242,13 @@ int main(int argc, char * const argv[]) {
 		while (optind < argc) {
 			if (strcmp("-", argv[optind])) {
 				absolute = absolute_path_for_argument(argv[optind]);
+
+				if (absolute == NULL) {
+					fprintf(stderr, "Cannot resolve template '%s'\n", argv[optind]);
+					err = EXIT_FAILURE;
+					goto cleanup;
+				}
+
 				split_path_file(&dir, &file, absolute);
 
 				text_buffer * template = buffer_filename(argv[optind++], 0);
