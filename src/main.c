@@ -207,13 +207,16 @@ int main(int argc, char * const argv[]) {
 		switch (argc - optind) {
 			default:
 				if (strcmp("-", argv[optind])) {
-					if ((json_file = flex_fopen(argv[optind]))) {
-						json_text = buffer_file(json_file, 0);
-						j = json_from_string(json_text->text);
-						fclose(json_file);
-						optind++;
-						break;
+					if (!(json_file = flex_fopen(argv[optind]))) {
+						fprintf(stderr, "Cannot open JSON file '%s'\n", argv[optind]);
+						err = EXIT_FAILURE;
+						goto cleanup;
 					}
+
+					json_text = buffer_file(json_file, 0);
+					fclose(json_file);
+					optind++;
+					break;
 				}
 
 				// Use stdin
@@ -221,14 +224,19 @@ int main(int argc, char * const argv[]) {
 
 			case 1:
 				json_text = buffer_file(stdin, 0);
-				j = json_from_string(json_text->text);
 				break;
+		}
+
+		if (json_text != NULL) {
+			j = json_from_string(json_text->text);
+		} else {
+			fprintf(stderr, "Cannot read JSON input\n");
 		}
 
 		if (j == NULL) {
 			// Error loading JSON
-			text_buffer_free(json_text, 1);
-			exit(-1);
+			err = EXIT_FAILURE;
+			goto cleanup;
 		}
 
 		while (optind < argc) {
