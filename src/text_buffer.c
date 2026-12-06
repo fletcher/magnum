@@ -231,10 +231,11 @@ void text_buffer_free(text_buffer * b, int free_text) {
 }
 
 
-static void text_buffer_ensure_capacity(text_buffer * b, size_t new_capacity) {
+/// Return -1 on failure and 0 on success
+static int text_buffer_ensure_capacity(text_buffer * b, size_t new_capacity) {
 	if (b) {
 		if (b->capacity > new_capacity + 1) {
-			return;
+			return 0;
 		}
 
 		size_t target = new_capacity + 1;
@@ -246,34 +247,46 @@ static void text_buffer_ensure_capacity(text_buffer * b, size_t new_capacity) {
 
 		char * new_text = realloc(b->text, new_capacity);
 
-		if (new_text) {
-			b->text = new_text;
-			b->capacity = new_capacity;
+		if (new_text == NULL) {
+			return -1;
 		}
+
+		b->text = new_text;
+		b->capacity = new_capacity;
 	}
+
+	return 0;
 }
 
 
 /// Append array of characters
-void text_buffer_append_text(text_buffer * b, const char * text, size_t len) {
+int text_buffer_append_text(text_buffer * b, const char * text, size_t len) {
 	if (b && text && len) {
-		text_buffer_ensure_capacity(b, b->len + len);
+		if (len > SIZE_MAX - b->len || text_buffer_ensure_capacity(b, b->len + len) < 0) {
+			return -1;
+		}
 
 		memcpy((void *)(b->text + b->len), text, len);
 		b->len += len;
 		b->text[b->len] = '\0';
 	}
+
+	return 0;
 }
 
 
 /// Append single character
-void text_buffer_append_c(text_buffer * b, char c) {
+int text_buffer_append_c(text_buffer * b, char c) {
 	if (b) {
-		text_buffer_ensure_capacity(b, b->len + 1);
+		if (text_buffer_ensure_capacity(b, b->len + 1) < 0) {
+			return -1;
+		}
 
 		b->text[b->len++] = c;
 		b->text[b->len] = '\0';
 	}
+
+	return 0;
 }
 
 
@@ -299,9 +312,11 @@ void text_buffer_append_printf(text_buffer * b, const char * format, ...) {
 
 
 /// Replace a section of existing string with new string
-void text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const char * replacement, size_t replacement_len) {
+int text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const char * replacement, size_t replacement_len) {
 	if (b && (replacement || !replacement_len) && (len || replacement_len)) {
-		text_buffer_ensure_capacity(b, b->len + replacement_len - len);
+		if (text_buffer_ensure_capacity(b, b->len + replacement_len - len) < 0) {
+			return -1;
+		}
 
 		// Shift "tail" portion of existing string after the excised portion
 		memmove((void *)(b->text + pos + replacement_len), b->text + pos + len, b->len - pos - len);
@@ -313,6 +328,8 @@ void text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const ch
 		b->len += replacement_len - len;
 		b->text[b->len] = '\0';
 	}
+
+	return 0;
 }
 
 

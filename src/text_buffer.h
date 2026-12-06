@@ -57,16 +57,16 @@ text_buffer * text_buffer_new(size_t capacity);
 void text_buffer_free(text_buffer * b, int free_text);
 
 /// Append array of characters
-void text_buffer_append_text(text_buffer * b, const char * text, size_t len);
+int text_buffer_append_text(text_buffer * b, const char * text, size_t len);
 
 /// Append single character
-void text_buffer_append_c(text_buffer * b, char c);
+int text_buffer_append_c(text_buffer * b, char c);
 
 /// Append a formatted string (this will not be as fast)
 void text_buffer_append_printf(text_buffer * b, const char * format, ...);
 
 /// Replace a section of existing string with new string
-void text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const char * replacement, size_t replacement_len);
+int text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const char * replacement, size_t replacement_len);
 
 /// Insert new string into existing string
 void text_buffer_insert_text(text_buffer * b, size_t pos, const char * text, size_t text_len);
