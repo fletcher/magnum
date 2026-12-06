@@ -435,7 +435,7 @@ static int print(const char * name, struct closure * c, int escape) {
 				break;
 
 			case JSONNumber:
-				print_double(c->out, json_value_get_number(v));
+				return print_double(c->out, json_value_get_number(v));
 				break;
 
 			default:
@@ -867,7 +867,12 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 				// Basic replacement
 				if (visible) {
-					print(key_name, closure, c != '&');
+					rc = print(key_name, closure, c != '&');
+
+					if (rc < 0) {
+						return rc;
+					}
+
 					standalone = 0;
 				}
 
