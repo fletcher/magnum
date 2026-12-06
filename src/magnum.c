@@ -322,7 +322,7 @@ void nDecimals (char * s, double d, int n) {
 
 	// Create format string then use it.
 
-	sprintf (s, "%*.*f", sz, n, d);
+	snprintf (s, 50, "%*.*f", sz, n, d);
 }
 
 
@@ -476,6 +476,8 @@ static int json_enter(const char * name, struct closure * c) {
 	JSON_Value * v = find(c, name);
 	JSON_Array * a;
 
+	c->depth++;
+
 	if (c->depth == kMaxDepth) {
 		return -1;
 	}
@@ -483,8 +485,6 @@ static int json_enter(const char * name, struct closure * c) {
 	if (v == NULL) {
 		return 0;
 	}
-
-	c->depth++;
 
 	switch (json_value_get_type(v)) {
 		case JSONArray:

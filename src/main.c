@@ -196,7 +196,7 @@ int main(int argc, char * const argv[]) {
 		// Store JSON data
 		FILE * json_file;
 		text_buffer * json_text;
-		JSON_Value * j;
+		JSON_Value * j = NULL;
 
 		// Buffer output
 		text_buffer * out = text_buffer_new(0);
@@ -208,7 +208,7 @@ int main(int argc, char * const argv[]) {
 		argv++;
 
 		switch (argc) {
-			case 3:
+			default:
 				if (strcmp("-", argv[0])) {
 					json_file = flex_fopen(argv[0]);
 					json_text = buffer_file(json_file, 0);
@@ -225,10 +225,12 @@ int main(int argc, char * const argv[]) {
 				json_text = buffer_file(stdin, 0);
 				j = json_from_string(json_text->text);
 				break;
+		}
 
-			default:
-				fprintf(stdout, "%d args\n", argc);
-				break;
+		if (j == NULL) {
+			// Error loading JSON
+			text_buffer_free(json_text, 1);
+			exit(-1);
 		}
 
 		while (*argv) {
@@ -251,6 +253,7 @@ int main(int argc, char * const argv[]) {
 			}
 		}
 
+		text_buffer_free(json_text, 1);
 		fwrite(out->text, out->len, 1, stdout);
 		text_buffer_free(out, 1);
 	}
