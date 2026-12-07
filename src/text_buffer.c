@@ -390,18 +390,24 @@ int text_buffer_prepend_text(text_buffer * b, const char * text, size_t text_len
 
 
 void text_buffer_delete_range(text_buffer * b, size_t pos, size_t len) {
-	if (b && len) {
-		// Shift "tail" portion of existing string
-		if (len == (size_t) -1) {
-			len = b->len - pos;
-		}
-
-		memmove((void *)(b->text + pos), b->text + pos + len, b->len - pos - len);
-
-		// Adjust b->len
-		b->len -= len;
-		b->text[b->len] = '\0';
+	if (b == NULL || pos > b->len) {
+		return;
 	}
+
+	size_t remaining = b->len - pos;
+
+	if (len == SIZE_MAX) {
+		len = remaining;
+	}
+
+	if (len == 0 || len > remaining) {
+		return;
+	}
+
+	memmove((void *)(b->text + pos), b->text + pos + len, remaining - len);
+
+	b->len -= len;
+	b->text[b->len] = '\0';
 }
 
 
