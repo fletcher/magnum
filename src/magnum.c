@@ -898,7 +898,17 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 				//  Partial
 				if (visible) {
 					partial = text_buffer_new(0);
+
+					if (partial == NULL) {
+						return -1;
+					}
+
 					dir = my_strdup(search_directory);
+
+					if (search_directory != NULL && dir == NULL) {
+						text_buffer_free(partial, 1);
+						return -1;
+					}
 
 					rc = (*(closure->load_partial))(key_name, partial, closure, &dir);
 
