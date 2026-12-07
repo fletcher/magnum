@@ -172,6 +172,11 @@ static int magnum_main(int argc, char * const argv[]) {
 		// Buffer output
 		text_buffer * out = text_buffer_new(0);
 
+		if (out == NULL) {
+			fprintf(stderr, "Cannot allocate buffer.\n");
+			return EXIT_FAILURE;
+		}
+
 		// Parse for current directory path
 		char * dir, * file, * absolute;
 

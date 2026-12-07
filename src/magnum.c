@@ -1040,6 +1040,10 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 /// Given a source string, populate it using data from a JSON value.
 /// The resulting text will be appended to `out`.
 int magnum_populate_from_json(text_buffer * source, JSON_Value * json, text_buffer * out, const char * search_directory, int (*load_p)(char *, text_buffer *, struct closure *, char **)) {
+	if (out == NULL) {
+		return -1;
+	}
+
 	int rc;
 
 	struct closure c;
