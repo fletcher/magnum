@@ -585,7 +585,7 @@ static int json_enter(const char * name, struct closure * c) {
 
 
 static int parse(text_buffer * source, const char * opener, const char * closer, struct closure * closure, const char * search_directory) {
-	if (source == NULL) {
+	if (source == NULL || memchr(source->text, '\0', source->len) != NULL) {
 		return -1;
 	}
 
