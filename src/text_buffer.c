@@ -187,28 +187,32 @@ text_buffer * buffer_filename(const char * fname, size_t capacity) {
  */
 
 // Some operating systems do not supply vasprintf() -- standardize on this
-// replacement from:
+// replacement.  Original was from:
 //		https://github.com/esp8266/Arduino/issues/1954
 static int my_vasprintf(char ** strp, const char * fmt, va_list ap) {
 	va_list ap2;
 	va_copy(ap2, ap);
+	int length = vsnprintf(NULL, 0, fmt, ap2);
+	va_end(ap2);
 
-#if (defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER))
-	char * tmp = NULL;
-	int size = vsnprintf(tmp, 0, fmt, ap2);
-#else
-	char tmp[1];
-	int size = vsnprintf(tmp, 1, fmt, ap2);
-#endif
-
-	if (size <= 0) {
-		return size;
+	if (length <= 0) {
+		return length;
 	}
 
-	va_end(ap2);
-	size += 1;
-	*strp = (char *)malloc(size * sizeof(char));
-	return vsnprintf(*strp, size, fmt, ap);
+	size_t capacity = (size_t) length + 1;
+	char * formatted = malloc(capacity);
+
+	if (formatted == NULL) {
+		return -1;
+	}
+
+	if (vsnprintf(formatted, capacity, fmt, ap) != length) {
+		free(formatted);
+		return -1;
+	}
+
+	*strp = formatted;
+	return length;
 }
 
 

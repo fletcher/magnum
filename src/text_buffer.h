@@ -63,7 +63,7 @@ int text_buffer_append_text(text_buffer * b, const char * text, size_t len);
 /// Append single character (returns 1 for succes)
 int text_buffer_append_c(text_buffer * b, char c);
 
-/// Append a formatted string (this will not be as fast) (returns 1 for succes)
+/// Append a formatted string (this will not be as fast)
 void text_buffer_append_printf(text_buffer * b, const char * format, ...);
 
 /// Replace a section of existing string with new string (returns 1 for succes)
