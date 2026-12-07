@@ -61,7 +61,7 @@
 char * realpath(const char * path, char * resolved_path) {
 	DWORD  retval = 0;
 	DWORD  dwBufSize = 0; // Just in case MAX_PATH differs from PATH_MAX
-	TCHAR * buffer = NULL;
+	char * buffer = NULL;
 
 	if (resolved_path == NULL) {
 		// realpath allocates appropiate bytes if resolved_path is null. This is to mimic realpath behavior
@@ -76,11 +76,14 @@ char * realpath(const char * path, char * resolved_path) {
 		buffer = resolved_path;
 	}
 
-	retval = GetFullPathName(path, dwBufSize, buffer, NULL);
+	retval = GetFullPathNameA(path, dwBufSize, buffer, NULL);
 
-	if (retval == 0) {
+	if (retval == 0 || retval >= dwBufSize) {
+		if (resolved_path == NULL) {
+			free(buffer);
+		}
+
 		return NULL;
-		printf("Failed to GetFullPathName()\n");
 	}
 
 	return buffer;
@@ -112,7 +115,16 @@ char * concatenate_paths(const char * dir, const char * path, int resolve) {
 		return NULL;
 	}
 
-	size_t dir_len = is_separator(path[0]) ? 0 : strlen(dir);
+	int absolute = is_separator(path[0]);
+
+#if defined(__WIN32) || defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER)
+	int drive_letter = (path[0] >= 'A' && path[0] <= 'Z') ||
+					   (path[0] >= 'a' && path[0] <= 'z');
+
+	absolute = absolute || (drive_letter && path[1] == ':' && is_separator(path[2]));
+#endif
+
+	size_t dir_len = absolute ? 0 : strlen(dir);
 	size_t path_len = strlen(path);
 	int add_separator = dir_len != 0 && !is_separator(dir[dir_len - 1]);
 
