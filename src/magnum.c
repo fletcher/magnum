@@ -595,6 +595,16 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 		return -1;
 	}
 
+	text_buffer without_bom;
+
+	if (source->len >= 3 &&
+			memcmp(source->text, "\xef\xbb\xbf", 3) == 0) {
+		without_bom = *source;
+		without_bom.text += 3;
+		without_bom.len -= 3;
+		source = &without_bom;
+	}
+
 	int rc = 0;
 
 	const char * start, * stop, * key;
