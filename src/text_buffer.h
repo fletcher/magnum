@@ -42,6 +42,7 @@
 #ifndef TEXT_BUFFER_LIBMULTIMARKDOWN7_H
 #define TEXT_BUFFER_LIBMULTIMARKDOWN7_H
 
+#include <stdio.h>
 
 struct text_buffer {
 	char 	*	text;
