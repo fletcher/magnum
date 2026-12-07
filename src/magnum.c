@@ -176,11 +176,12 @@ static int indent_text(text_buffer * text, const char * indent, size_t indent_le
 			end++;
 		}
 
-		if (start != 0) {
-			text_buffer_append_text(indented, indent, indent_len);
+		if ((start != 0 && !text_buffer_append_text(indented, indent, indent_len)) ||
+				!text_buffer_append_text(indented, text->text + start, end - start)) {
+			text_buffer_free(indented, 1);
+			return -1;
 		}
 
-		text_buffer_append_text(indented, text->text + start, end - start);
 		start = end;
 	}
 
@@ -597,8 +598,8 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 	char op[kMaxDelimiterLength + 1] = {0};
 	char cl[kMaxDelimiterLength + 1] = {0};
 
-	strncpy(op, opener, MIN(kMaxDelimiterLength, strlen(opener)));
-	strncpy(cl, closer, MIN(kMaxDelimiterLength, strlen(opener)));
+	memcpy(op, opener, MIN(kMaxDelimiterLength, strlen(opener)));
+	memcpy(cl, closer, MIN(kMaxDelimiterLength, strlen(opener)));
 
 	size_t open_len = strlen(op);
 	size_t close_len = strlen(cl);
@@ -623,8 +624,8 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 		size_t literal_len = (size_t) (start - stop);
 
 		// Copy anything before tag
-		if (visible) {
-			text_buffer_append_text(closure->out, stop, start - stop);
+		if (visible && !text_buffer_append_text(closure->out, stop, start - stop)) {
+			return -1;
 		}
 
 		size_t prefix_end = closure->out->len;
@@ -990,11 +991,12 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 	// Copy anything after last tag
 	if (visible && stop) {
-		if ((size_t)(stop - source->text) < source->len) {
-			text_buffer_append_text(closure->out, stop, source->len - (stop - source->text));
+		size_t offset = (size_t)(stop - source->text);
+
+		if (offset < source->len && !text_buffer_append_text(closure->out, stop, source->len - offset)) {
+			return -1;
 		}
 	}
-
 
 	return rc;
 }
