@@ -177,28 +177,20 @@ static char * my_strdup(const char * source) {
 ///
 /// See http://stackoverflow.com/questions/1575278/function-to-split-a-filepath-into-path-and-file
 void split_path_file(char ** dir, char ** file, const char * path) {
-	const char * slash = path, * next;
+	const char * basename = path;
 
-#if defined(__WIN32)
-	const char sep[] = "\\/";	// Windows allows either variant
-#else
-	const char sep[] = "/";
-#endif
-
-	while ((next = strpbrk(slash + 1, sep))) {
-		slash = next;
-	}
-
-	if (path != slash) {
-		slash++;
+	for (const char * p = path; *p != '\0'; p++) {
+		if (is_separator(*p)) {
+			basename = p + 1;
+		}
 	}
 
 	if (dir) {
-		*dir = my_strndup(path, slash - path);
+		*dir = my_strndup(path, basename - path);
 	}
 
 	if (file) {
-		*file = my_strdup(slash);
+		*file = my_strdup(basename);
 	}
 }
 
