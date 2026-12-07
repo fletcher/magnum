@@ -45,6 +45,10 @@
 #include <string.h>
 #include <unistd.h>
 
+#if defined(_WIN32) || defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER)
+	#include <windows.h>
+#endif
+
 #include "libMagnum.h"
 
 #include "file.h"
@@ -86,7 +90,7 @@ JSON_Value * json_from_string(const char * string) {
 }
 
 
-int main(int argc, char * const argv[]) {
+static int magnum_main(int argc, char * const argv[]) {
 	int option;
 	int err = 0;
 
@@ -263,3 +267,51 @@ cleanup:
 
 	return err;
 }
+
+
+#if defined(_WIN32) || defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER)
+int wmain(int argc, wchar_t * argv[]) {
+	char ** utf8 = calloc((size_t) argc + 1, sizeof * utf8);
+
+	if (utf8 == NULL) {
+		return EXIT_FAILURE;
+	}
+
+	int status = EXIT_FAILURE;
+	int i = 0;
+
+	for (; i < argc; i++) {
+		int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+										argv[i], -1, NULL, 0, NULL, NULL);
+
+		if (bytes <= 0) {
+			break;
+		}
+
+		utf8[i] = malloc((size_t) bytes);
+
+		if (utf8[i] == NULL ||
+				WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+									argv[i], -1, utf8[i], bytes, NULL, NULL) == 0) {
+			break;
+		}
+	}
+
+	if (i == argc) {
+		status = magnum_main(argc, utf8);
+	} else {
+		fprintf(stderr, "Cannot convert command-line arguments to UTF-8\n");
+	}
+
+	for (int j = 0; j < argc; j++) {
+		free(utf8[j]);
+	}
+
+	free(utf8);
+	return status;
+}
+#else
+int main(int argc, char * argv[]) {
+	return magnum_main(argc, argv);
+}
+#endif
