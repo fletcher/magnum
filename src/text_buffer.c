@@ -430,8 +430,11 @@ void text_buffer_delete_bom(text_buffer * b) {
 
 /// Pad text with newlines
 void text_buffer_pad(text_buffer * b, short n) {
-	while (n > b->padding) {
-		text_buffer_append_c(b, '\n');
+	while (b != NULL && n > b->padding) {
+		if (!text_buffer_append_c(b, '\n')) {
+			return;
+		}
+
 		b->padding++;
 	}
 }
