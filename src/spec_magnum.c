@@ -100,6 +100,21 @@ void Test_magnum_spec_magnum(CuTest * tc) {
 	CuAssertIntEquals(tc, 0, magnum_populate_from_string(source, "{\"name\":\"Magnum\"}", out, cwd));
 	CuAssertStrEquals(tc, "Magnum", out->text);
 
+	// Trim trailing whitespace from a padded 256-byte key.
+	char long_key[257];
+	char template_text[sizeof long_key + 6];
+	char json[sizeof long_key + 10];
+	memset(long_key, 'a', sizeof long_key - 1);
+	long_key[sizeof long_key - 1] = '\0';
+	snprintf(template_text, sizeof template_text, "{{ %s }}", long_key);
+	snprintf(json, sizeof json, "{\"%s\":\"yes\"}", long_key);
+
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, template_text);
+	CuAssertIntEquals(tc, 0, magnum_populate_from_string(source, json, out, cwd));
+	CuAssertStrEquals(tc, "yes", out->text);
+
 	text_buffer_free(source, 1);
 	text_buffer_free(out, 1);
 }
