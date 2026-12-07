@@ -231,39 +231,45 @@ void text_buffer_free(text_buffer * b, int free_text) {
 }
 
 
-/// Return -1 on failure and 0 on success
+/// Return 0 on failure and 1 on success
 static int text_buffer_ensure_capacity(text_buffer * b, size_t new_capacity) {
 	if (b) {
 		if (b->capacity > new_capacity + 1) {
-			return 0;
+			return 1;
 		}
 
 		size_t target = new_capacity + 1;
 		new_capacity = b->capacity;
 
 		while (target > new_capacity) {
-			new_capacity *= kGrowthMultiplier;
+			if (new_capacity < SIZE_MAX / kGrowthMultiplier) {
+				new_capacity *= kGrowthMultiplier;
+			} else {
+				new_capacity = target;
+			}
 		}
 
 		char * new_text = realloc(b->text, new_capacity);
 
 		if (new_text == NULL) {
-			return -1;
+			return 0;
 		}
 
 		b->text = new_text;
 		b->capacity = new_capacity;
-	}
 
-	return 0;
+		return 1;
+	} else {
+		return 0;
+	}
 }
 
 
 /// Append array of characters
 int text_buffer_append_text(text_buffer * b, const char * text, size_t len) {
 	if (b && text && len) {
-		if (len > SIZE_MAX - b->len || text_buffer_ensure_capacity(b, b->len + len) < 0) {
-			return -1;
+		if (len > SIZE_MAX - b->len || !text_buffer_ensure_capacity(b, b->len + len)) {
+			return 0;
 		}
 
 		memcpy((void *)(b->text + b->len), text, len);
@@ -271,22 +277,22 @@ int text_buffer_append_text(text_buffer * b, const char * text, size_t len) {
 		b->text[b->len] = '\0';
 	}
 
-	return 0;
+	return 1;
 }
 
 
 /// Append single character
 int text_buffer_append_c(text_buffer * b, char c) {
 	if (b) {
-		if (text_buffer_ensure_capacity(b, b->len + 1) < 0) {
-			return -1;
+		if (!text_buffer_ensure_capacity(b, b->len + 1)) {
+			return 0;
 		}
 
 		b->text[b->len++] = c;
 		b->text[b->len] = '\0';
 	}
 
-	return 0;
+	return 1;
 }
 
 
@@ -314,8 +320,8 @@ void text_buffer_append_printf(text_buffer * b, const char * format, ...) {
 /// Replace a section of existing string with new string
 int text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const char * replacement, size_t replacement_len) {
 	if (b && (replacement || !replacement_len) && (len || replacement_len)) {
-		if (text_buffer_ensure_capacity(b, b->len + replacement_len - len) < 0) {
-			return -1;
+		if (!text_buffer_ensure_capacity(b, b->len + replacement_len - len)) {
+			return 0;
 		}
 
 		// Shift "tail" portion of existing string after the excised portion
@@ -329,17 +335,17 @@ int text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const cha
 		b->text[b->len] = '\0';
 	}
 
-	return 0;
+	return 1;
 }
 
 
-void text_buffer_insert_text(text_buffer * b, size_t pos, const char * text, size_t text_len) {
-	text_buffer_replace_range(b, pos, 0, text, text_len);
+int text_buffer_insert_text(text_buffer * b, size_t pos, const char * text, size_t text_len) {
+	return text_buffer_replace_range(b, pos, 0, text, text_len);
 }
 
 
-void text_buffer_prepend_text(text_buffer * b, const char * text, size_t text_len) {
-	text_buffer_replace_range(b, 0, 0, text, text_len);
+int text_buffer_prepend_text(text_buffer * b, const char * text, size_t text_len) {
+	return text_buffer_replace_range(b, 0, 0, text, text_len);
 }
 
 

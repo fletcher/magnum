@@ -990,7 +990,7 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 	// Copy anything after last tag
 	if (visible && stop) {
-		if (stop - source->text < source->len) {
+		if ((size_t)(stop - source->text) < source->len) {
 			text_buffer_append_text(closure->out, stop, source->len - (stop - source->text));
 		}
 	}

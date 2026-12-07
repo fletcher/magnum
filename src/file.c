@@ -51,15 +51,6 @@
 	#include "CuTest.h"
 #endif
 
-
-#ifdef TEST
-// Remove static keyword to enable this test
-static void Test_void_function(CuTest* tc) {
-	CuAssertIntEquals(tc, 0, 0);
-}
-#endif
-
-
 // Windows does not know realpath(), so we need a "windows port"
 // Fix by @f8ttyc8t (<https://github.com/f8ttyc8t>)
 #if (defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER))
