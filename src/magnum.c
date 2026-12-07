@@ -613,7 +613,7 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 	char cl[kMaxDelimiterLength + 1] = {0};
 
 	memcpy(op, opener, MIN(kMaxDelimiterLength, strlen(opener)));
-	memcpy(cl, closer, MIN(kMaxDelimiterLength, strlen(opener)));
+	memcpy(cl, closer, MIN(kMaxDelimiterLength, strlen(closer)));
 
 	size_t open_len = strlen(op);
 	size_t close_len = strlen(cl);
@@ -636,6 +636,7 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 	while (start) {
 		size_t literal_len = (size_t) (start - stop);
+		size_t consumed_close_len = close_len;
 
 		// Copy anything before tag
 		if (visible && !text_buffer_append_text(closure->out, stop, start - stop)) {
@@ -752,8 +753,7 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 
 				break;
 
-			case '=':
-
+			case '=': {
 				// Set Delimiter
 				if (key_len < 5 || key[key_len - 1] != '=') {
 					return -1;
@@ -762,43 +762,50 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 				key++;
 				key_len -= 2;
 
-				for (l = 0; l < key_len && isspace(key[l]); l++);
+				for (l = 0; l < key_len && isspace((unsigned char) key[l]); l++);
 
 				key += l;
 				key_len -= l;
 
-				for (l = 0; l < key_len && !isspace(key[l]); l++);
+				for (l = 0; l < key_len && !isspace((unsigned char) key[l]); l++);
 
 				if (l == key_len) {
 					return -1;
 				}
 
-				strncpy(op, key, MIN(kMaxDelimiterLength, l));
-				op[MIN(kMaxDelimiterLength, l)] = '\0';
+				size_t new_open_len = l;
 
-				while (l < key_len && isspace(key[l])) {
+				while (l < key_len && isspace((unsigned char) key[l])) {
 					l++;
 				}
 
-				while (isspace(key[key_len - 1])) {
-					key_len--;
+				size_t end = l;
+
+				while (end < key_len && !isspace((unsigned char) key[end])) {
+					end++;
 				}
 
-				if (l == key_len) {
+				size_t new_close_len = end - l;
+
+				while (end < key_len && isspace((unsigned char) key[end])) {
+					end++;
+				}
+
+				if (new_open_len > kMaxDelimiterLength || new_close_len == 0 ||
+						new_close_len > kMaxDelimiterLength || end != key_len ||
+						memchr(key, '=', new_open_len) != NULL ||
+						memchr(key + l, '=', new_close_len) != NULL) {
 					return -1;
 				}
 
-				open_len = strlen(op);
-
-				strncpy(cl, key + l, MIN(kMaxDelimiterLength, key_len - l));
-				cl[MIN(kMaxDelimiterLength, key_len - l)] = '\0';
-
-				// Adjust stop for change in closer length
-				stop += close_len;
-				close_len = strlen(cl);
-				stop -= close_len;
-
+				memcpy(op, key, new_open_len);
+				op[new_open_len] = '\0';
+				memcpy(cl, key + l, new_close_len);
+				cl[new_close_len] = '\0';
+				open_len = new_open_len;
+				close_len = new_close_len;
 				break;
+			}
 
 			case '^':
 			case '#':
@@ -977,7 +984,7 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 		}
 
 		// Find next tag
-		stop += close_len;
+		stop += consumed_close_len;
 		start = strstr(stop, op);
 
 
