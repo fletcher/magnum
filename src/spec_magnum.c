@@ -87,6 +87,19 @@ void Test_magnum_spec_magnum(CuTest * tc) {
 	magnum_populate_from_string(source, "{\">text\":\"templated text\"}", out, cwd);
 	CuAssertStrEquals(tc, "templated text", out->text);
 
+	// A delimiter directive must contain exactly two tokens.
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{= <% %> EXTRA =}}");
+	CuAssertIntEquals(tc, -1, magnum_populate_from_string(source, "{}", out, cwd));
+
+	// Consume the directive's old closer before using the new pair.
+	text_buffer_delete_range(source, 0, -1);
+	text_buffer_delete_range(out, 0, -1);
+	text_buffer_append_text_helper(source, "{{= <% LONGER =}}<%nameLONGER");
+	CuAssertIntEquals(tc, 0, magnum_populate_from_string(source, "{\"name\":\"Magnum\"}", out, cwd));
+	CuAssertStrEquals(tc, "Magnum", out->text);
+
 	text_buffer_free(source, 1);
 	text_buffer_free(out, 1);
 }
