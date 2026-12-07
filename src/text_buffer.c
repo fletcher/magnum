@@ -408,23 +408,10 @@ void text_buffer_delete_range(text_buffer * b, size_t pos, size_t len) {
 
 
 void text_buffer_delete_bom(text_buffer * b) {
-	int skip = 0;
-
-	// Strip UTF-8 BOM
-	if (strncmp(b->text, "\xef\xbb\xbf", 3) == 0) {
-		skip += 3;
+	if (b != NULL && b->len >= 3 &&
+			memcmp(b->text, "\xef\xbb\xbf", 3) == 0) {
+		text_buffer_delete_range(b, 0, 3);
 	}
-
-	// Strip UTF-16 BOMs
-	if (strncmp(&b->text[skip], "\xef\xff", 2) == 0) {
-		skip += 2;
-	}
-
-	if (strncmp(&b->text[skip], "\xfe\xff", 2) == 0) {
-		skip += 2;
-	}
-
-	text_buffer_delete_range(b, 0, skip);
 }
 
 

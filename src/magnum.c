@@ -589,6 +589,12 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 		return -1;
 	}
 
+	if (source-> len >= 2 &&
+			(memcmp(source->text, "\xff\xfe", 2) == 0 ||
+			 memcmp(source->text, "\xfe\xff", 2) == 0)) {
+		return -1;
+	}
+
 	int rc = 0;
 
 	const char * start, * stop, * key;
