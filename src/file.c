@@ -52,43 +52,63 @@
 	#include "CuTest.h"
 #endif
 
-// Windows does not know realpath(), so we need a "windows port"
-// Fix by @f8ttyc8t (<https://github.com/f8ttyc8t>)
-#if (defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER))
-// Let compiler know where to find GetFullPathName()
+
+#if defined(_WIN32) || defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER)
 #include <windows.h>
 
-char * realpath(const char * path, char * resolved_path) {
-	DWORD  retval = 0;
-	DWORD  dwBufSize = 0; // Just in case MAX_PATH differs from PATH_MAX
-	char * buffer = NULL;
+static char * resolve_path(const char * path) {
+	int input_len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+										path, -1, NULL, 0);
 
-	if (resolved_path == NULL) {
-		// realpath allocates appropiate bytes if resolved_path is null. This is to mimic realpath behavior
-		dwBufSize = MAX_PATH; // Use windows MAX_PATH constant, because we are in Windows context now.
-		buffer = (char *)malloc(dwBufSize);
-
-		if (buffer == NULL) {
-			return NULL; // some really weird is going on...
-		}
-	} else {
-		dwBufSize = MAX_PATH;  // buffer has been allocated using MAX_PATH earlier
-		buffer = resolved_path;
-	}
-
-	retval = GetFullPathNameA(path, dwBufSize, buffer, NULL);
-
-	if (retval == 0 || retval >= dwBufSize) {
-		if (resolved_path == NULL) {
-			free(buffer);
-		}
-
+	if (input_len <= 0 || (size_t) input_len > SIZE_MAX / sizeof(wchar_t)) {
 		return NULL;
 	}
 
-	return buffer;
-}
+	wchar_t * input = malloc((size_t) input_len * sizeof * input);
 
+	if (input == NULL) {
+		return NULL;
+	}
+
+	if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+							path, -1, input, input_len) == 0) {
+		free(input);
+		return NULL;
+	}
+
+	wchar_t full[MAX_PATH];
+	DWORD length = GetFullPathNameW(input, MAX_PATH, full, NULL);
+	free(input);
+
+	if (length == 0 || length >= MAX_PATH) {
+		return NULL;
+	}
+
+	int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+									full, -1, NULL, 0, NULL, NULL);
+
+	if (bytes <= 0) {
+		return NULL;
+	}
+
+	char * result = malloc((size_t) bytes);
+
+	if (result == NULL) {
+		return NULL;
+	}
+
+	if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS,
+							full, -1, result, bytes, NULL, NULL) == 0) {
+		free(result);
+		return NULL;
+	}
+
+	return result;
+}
+#else
+static char * resolve_path(const char * path) {
+	return realpath(path, NULL);
+}
 #endif
 
 
@@ -148,7 +168,7 @@ char * concatenate_paths(const char * dir, const char * path, int resolve) {
 	memcpy(temp + dir_len, path, path_len + 1);
 
 	if (resolve) {
-		char * resolved = realpath(temp, NULL);
+		char * resolved = resolve_path(temp);
 		free(temp);
 		return resolved;
 	}
@@ -227,19 +247,5 @@ void split_path_file(char ** dir, char ** file, const char * path) {
 
 // Convert argument to absolute path
 char * absolute_path_for_argument(const char * arg) {
-	char * result = NULL;
-#ifdef PATH_MAX
-	// If PATH_MAX defined, use it
-	char absolute[PATH_MAX + 1];
-
-	if (realpath(arg, absolute) != NULL) {
-		result = my_strdup(absolute);
-	}
-
-#else
-	// If undefined, then we *should* be able to use a NULL pointer to allocate
-	result = realpath(arg, NULL);
-#endif
-
-	return result;
+	return arg != NULL ? resolve_path(arg) : NULL;
 }
