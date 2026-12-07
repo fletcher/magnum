@@ -268,13 +268,13 @@ static int print_raw(const char * name, struct closure * closure) {
 			case '\\':
 				c++;
 
-				if (*c == '/' && !text_buffer_append_c(closure->out, '\\')) {
+				if (*c != '/' && !text_buffer_append_c(closure->out, '\\')) {
 					appended = 0;
 					break;
 				}
 
 			default:
-				text_buffer_append_c(closure->out, *c);
+				appended = text_buffer_append_c(closure->out, *c);
 				break;
 		}
 

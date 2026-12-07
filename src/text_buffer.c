@@ -205,6 +205,7 @@ text_buffer * text_buffer_new(size_t capacity) {
 		size_t start_capacity = (capacity) ? capacity : kMinimumCapacity;
 
 		if (start_capacity == SIZE_MAX) {
+			free(b);
 			return NULL;
 		}
 
@@ -333,7 +334,7 @@ void text_buffer_append_printf(text_buffer * b, const char * format, ...) {
 /// Replace a section of existing string with new string
 int text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const char * replacement, size_t replacement_len) {
 	if (b && (replacement || !replacement_len) && (len || replacement_len)) {
-		if (pos >= b->len || len > b->len - pos) {
+		if (pos > b->len || len > b->len - pos) {
 			return 0;
 		}
 
