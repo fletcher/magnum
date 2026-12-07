@@ -41,6 +41,7 @@
 
 
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -107,23 +108,40 @@ static int is_separator(char c) {
 
 
 char * concatenate_paths(const char * dir, const char * path, int resolve) {
-	int len = (int) (strlen(dir) + 1 + strlen(path) + 1);
-
-	char * temp = malloc(sizeof(char) * len);
-
-	if (is_separator(dir[strlen(dir) - 1])) {
-		snprintf(temp, len, "%s%s", dir, path);
-	} else {
-		snprintf(temp, len, "%s%c%s", dir, separator_char, path);
+	if (dir == NULL || path == NULL) {
+		return NULL;
 	}
+
+	size_t dir_len = is_separator(path[0]) ? 0 : strlen(dir);
+	size_t path_len = strlen(path);
+	int add_separator = dir_len != 0 && !is_separator(dir[dir_len - 1]);
+
+	if (path_len > SIZE_MAX - 2 || dir_len > SIZE_MAX - path_len - 2) {
+		return NULL;
+	}
+
+	size_t len = dir_len + path_len + add_separator + 1;
+	char * temp = malloc(len);
+
+	if (temp == NULL) {
+		return NULL;
+	}
+
+	memcpy(temp, dir, dir_len);
+
+	if (add_separator) {
+		temp[dir_len++] = separator_char;
+	}
+
+	memcpy(temp + dir_len, path, path_len + 1);
 
 	if (resolve) {
-		char * r = realpath(temp, NULL);
+		char * resolved = realpath(temp, NULL);
 		free(temp);
-		return r;
-	} else {
-		return temp;
+		return resolved;
 	}
+
+	return temp;
 }
 
 
