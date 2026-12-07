@@ -105,8 +105,6 @@ text_buffer * buffer_file(FILE * in, size_t capacity) {
 		buffer->capacity = capacity;
 		buffer->padding = 0;
 		buffer->text[size] = '\0';
-
-		text_buffer_delete_bom(buffer);
 	} else {
 		free(text);
 	}
