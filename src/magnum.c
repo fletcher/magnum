@@ -70,8 +70,8 @@
 #endif
 
 
-static void text_buffer_append_text_helper(text_buffer * b, const char * text) {
-	text_buffer_append_text(b, text, strlen(text));
+static int text_buffer_append_text_helper(text_buffer * b, const char * text) {
+	return text_buffer_append_text(b, text, strlen(text));
 }
 
 /// Track JSON data and pointer to current object
@@ -372,9 +372,9 @@ static int print_double(text_buffer * out, double value) {
 	morphNumericString(buf, precision);
 
 	// Append it
-	text_buffer_append_text_helper(out, buf);
+	int appended = text_buffer_append_text_helper(out, buf);
 	free(buf);
-	return 0;
+	return appended ? 0 : -1;
 }
 
 
@@ -416,42 +416,47 @@ static int print(const char * name, struct closure * c, int escape) {
 	if (v) {
 		switch (json_value_get_type(v)) {
 			case JSONString:
-				if (escape) {
-					s = json_value_get_string(v);
+				s = json_value_get_string(v);
 
-					do {
-						switch (*s) {
-							case '>':
-								text_buffer_append_text(c->out, "&gt;", 4);
-								break;
-
-							case '<':
-								text_buffer_append_text(c->out, "&lt;", 4);
-								break;
-
-							case '&':
-								text_buffer_append_text(c->out, "&amp;", 5);
-								break;
-
-							case '\"':
-								text_buffer_append_text(c->out, "&quot;", 6);
-								break;
-
-							case '\0':
-								// Empty string
-								s--;
-								break;
-
-							default:
-								text_buffer_append_c(c->out, *s);
-								break;
-						}
-					} while (*++s);
-				} else {
-					text_buffer_append_text_helper(c->out, json_value_get_string(v));
+				if (!escape) {
+					return text_buffer_append_text(c->out, s, strlen(s)) ? 0 : -1;
 				}
 
-				break;
+				for (; *s != '\0'; s++) {
+					const char * entity;
+
+					switch (*s) {
+						case '>':
+							entity = "&gt;";
+							break;
+
+						case '<':
+							entity = "&lt;";
+							break;
+
+						case '&':
+							entity = "&amp;";
+							break;
+
+						case '"':
+							entity = "&quot;";
+							break;
+
+						default:
+							entity = NULL;
+							break;
+					}
+
+					int appended = entity != NULL
+								   ? text_buffer_append_text(c->out, entity, strlen(entity))
+								   : text_buffer_append_c(c->out, *s);
+
+					if (!appended) {
+						return -1;
+					}
+				}
+
+				return 0;
 
 			case JSONNumber:
 				return print_double(c->out, json_value_get_number(v));
@@ -920,7 +925,11 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 						rc = 0;
 					} else if (rc == -2) {
 						// If rc == -2, don't parse the partial, but just insert the resulting text
-						text_buffer_append_text(closure->out, partial->text, partial->len);
+						if (!text_buffer_append_text(closure->out, partial->text, partial->len)) {
+							free(dir);
+							text_buffer_free(partial, 1);
+							return -1;
+						}
 					}
 
 					free(dir);
@@ -936,8 +945,8 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 			case '$':
 
 				// Get literal JSON
-				if (visible) {
-					print_raw(key_name, closure);
+				if (visible && print_raw(key_name, closure) < 0) {
+					return -1;
 				}
 
 				break;

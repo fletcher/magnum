@@ -204,6 +204,10 @@ text_buffer * text_buffer_new(size_t capacity) {
 	if (b) {
 		size_t start_capacity = (capacity) ? capacity : kMinimumCapacity;
 
+		if (start_capacity == SIZE_MAX) {
+			return NULL;
+		}
+
 		b->text = malloc(start_capacity + 1);
 
 		if (!b->text) {
@@ -234,8 +238,12 @@ void text_buffer_free(text_buffer * b, int free_text) {
 
 /// Return 0 on failure and 1 on success
 static int text_buffer_ensure_capacity(text_buffer * b, size_t new_capacity) {
+	if (new_capacity == SIZE_MAX) {
+		return 0;
+	}
+
 	if (b) {
-		if (b->capacity > new_capacity + 1) {
+		if (b->capacity >= new_capacity + 1) {
 			return 1;
 		}
 
@@ -285,6 +293,10 @@ int text_buffer_append_text(text_buffer * b, const char * text, size_t len) {
 /// Append single character
 int text_buffer_append_c(text_buffer * b, char c) {
 	if (b) {
+		if (b->len == SIZE_MAX) {
+			return 0;
+		}
+
 		if (!text_buffer_ensure_capacity(b, b->len + 1)) {
 			return 0;
 		}
@@ -321,7 +333,14 @@ void text_buffer_append_printf(text_buffer * b, const char * format, ...) {
 /// Replace a section of existing string with new string
 int text_buffer_replace_range(text_buffer * b, size_t pos, size_t len, const char * replacement, size_t replacement_len) {
 	if (b && (replacement || !replacement_len) && (len || replacement_len)) {
-		if (!text_buffer_ensure_capacity(b, b->len + replacement_len - len)) {
+		if (pos >= b->len || len > b->len - pos) {
+			return 0;
+		}
+
+		size_t retained = b->len - len;
+
+		if (replacement_len > SIZE_MAX - retained ||
+				!text_buffer_ensure_capacity(b, retained + replacement_len)) {
 			return 0;
 		}
 
