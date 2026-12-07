@@ -116,12 +116,29 @@ text_buffer * buffer_file(FILE * in, size_t capacity) {
 
 
 text_buffer * buffer_filename(const char * fname, size_t capacity) {
+	if (fname == NULL) {
+		return NULL;
+	}
+
 	text_buffer * r = NULL;
 
 #if (defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER))
 	int wchars_num = MultiByteToWideChar(CP_UTF8, 0, fname, -1, NULL, 0);
+
+	if (wchars_num == 0) {
+		return NULL;
+	}
+
 	wchar_t * wstr = malloc(sizeof(wchar_t) * wchars_num);
-	MultiByteToWideChar(CP_UTF8, 0, fname, -1, wstr, wchars_num);
+
+	if (wstr == NULL) {
+		return NULL;
+	}
+
+	if (MultiByteToWideChar(CP_UTF8, 0, fname, -1, wstr, wchars_num) == 0) {
+		free(wstr);
+		return NULL;
+	}
 
 	FILE * in = _wfopen(wstr, L"rb");
 
