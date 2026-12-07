@@ -239,44 +239,53 @@ static int load_partial(char * name, text_buffer * partial, struct closure * c, 
 static int print_raw(const char * name, struct closure * closure) {
 	JSON_Value * v = find(closure, name);
 
-	if (v) {
-		char * string = json_serialize_to_string(v);
-		char * c = string;
-
-		if (*c == '"') {
-			c++;
-
-			string[strlen(string) - 1] = '\0';
-		}
-
-		while (*c) {
-			switch (*c) {
-				case '\"':
-					text_buffer_append_c(closure->out, '\\');
-					text_buffer_append_c(closure->out, '\"');
-					break;
-
-				case '\\':
-					if (*++c == '/') {
-
-					} else {
-						text_buffer_append_c(closure->out, '\\');
-					}
-
-				default:
-					text_buffer_append_c(closure->out, *c);
-					break;
-			}
-
-			if (*c) {
-				c++;
-			}
-		}
-
-		free(string);
+	if (v == NULL) {
+		return 0;
 	}
 
-	return 0;
+	char * string = json_serialize_to_string(v);
+
+	if (string == NULL) {
+		return -1;
+	}
+
+	char * c = string;
+
+	if (*c == '"') {
+		c++;
+
+		string[strlen(string) - 1] = '\0';
+	}
+
+	int appended = 1;
+
+	while (*c && appended) {
+		switch (*c) {
+			case '\"':
+				appended = text_buffer_append_text(closure->out, "\\\"", 2);
+				break;
+
+			case '\\':
+				c++;
+
+				if (*c == '/' && !text_buffer_append_c(closure->out, '\\')) {
+					appended = 0;
+					break;
+				}
+
+			default:
+				text_buffer_append_c(closure->out, *c);
+				break;
+		}
+
+		if (*c) {
+			c++;
+		}
+	}
+
+	free(string);
+
+	return appended ? 0 : -1;
 }
 
 
