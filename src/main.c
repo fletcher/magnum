@@ -86,38 +86,6 @@ JSON_Value * json_from_string(const char * string) {
 }
 
 
-/// Open file for reading regardless of OS
-/// NOTE: Disabled Windows variant as this seemed to break parsing files with non-ASCII characters
-/// (the opposite of what this is supposed to do...)
-FILE * flex_fopen(const char * fname) {
-	FILE * in = NULL;
-
-#if (defined(__WIN32) || defined(__WIN32__) || defined(_MSC_VER))
-	in = fopen(fname, "rb");
-	// int wchars_num = MultiByteToWideChar(CP_UTF8, 0, fname, -1, NULL, 0);
-	// wchar_t * wstr = malloc(sizeof(wchar_t) * (wchars_num + 1));
-	// MultiByteToWideChar(CP_UTF8, 0, fname, -1, wstr, wchars_num);
-
-	// in = _wfopen(wstr, L"rb");
-
-	// free(wstr);
-#else
-	in = fopen(fname, "r");
-#endif
-
-	// if (!in) {
-	// 	if (errno == EPERM || errno == EACCES) {
-	// 		fprintf(stderr, "No permission to access %s.\n", fname);
-	// 	} else {
-	// 		fprintf(stderr, "Failed to access %s (%d).\n", fname, errno);
-	// 	}
-	// }
-
-	return in;
-}
-
-
-
 int main(int argc, char * const argv[]) {
 	int option;
 	int err = 0;
@@ -194,7 +162,6 @@ int main(int argc, char * const argv[]) {
 		// Proceed
 
 		// Store JSON data
-		FILE * json_file = NULL;
 		text_buffer * json_text = NULL;
 		JSON_Value * j = NULL;
 
@@ -207,14 +174,14 @@ int main(int argc, char * const argv[]) {
 		switch (argc - optind) {
 			default:
 				if (strcmp("-", argv[optind])) {
-					if (!(json_file = flex_fopen(argv[optind]))) {
-						fprintf(stderr, "Cannot open JSON file '%s'\n", argv[optind]);
+					json_text = buffer_filename(argv[optind], 0);
+
+					if (json_text == NULL) {
+						fprintf(stderr, "Cannot read JSON file '%s'\n", argv[optind]);
 						err = EXIT_FAILURE;
 						goto cleanup;
 					}
 
-					json_text = buffer_file(json_file, 0);
-					fclose(json_file);
 					optind++;
 					break;
 				}
