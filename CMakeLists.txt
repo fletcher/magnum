@@ -340,6 +340,10 @@ else()
 
 		target_link_libraries(magnum PRIVATE "${My_Project_Title}")
 
+		if (MINGW)
+			target_link_options(magnum PRIVATE -municode)
+		endif()
+
 		set_target_properties(magnum
 			PROPERTIES
 			PREFIX ""
