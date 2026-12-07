@@ -732,7 +732,7 @@ static int parse(text_buffer * source, const char * opener, const char * closer,
 					key_len--;
 				}
 
-				while (key_len && isspace(key[(unsigned char)key_len - 1])) {
+				while (key_len && isspace((unsigned char) key[key_len - 1])) {
 					key_len--;
 				}
 
